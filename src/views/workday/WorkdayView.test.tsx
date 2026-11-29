@@ -930,6 +930,36 @@ describe("WorkdayView merged PRs on open tickets", () => {
     );
   });
 
+  it("a palette jump to a folded merged PR unfolds Merged and scrolls to it", async () => {
+    extrasMock.ticketMerged = [
+      deckPR(1100, "CCP-412 Old fix", "2026-10-01T10:00:00Z", {
+        state: "merged",
+        merged_at: new Date(NOW.getTime() - 2 * 86_400_000).toISOString(),
+      }),
+    ];
+    const scrolled: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    try {
+      renderView({ openPRs: deckPRs, allIssues: deckIssues });
+      press("ArrowRight");
+      press("k", { metaKey: true });
+      fireEvent.change(screen.getByRole("combobox"), { target: { value: "r#1100" } });
+      fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+      await act(async () => {});
+      expect(card()).toHaveAccessibleName(/^CCP-412/);
+      expect(within(prList()).getByRole("button", { name: "Merged (1)" })).toHaveAttribute(
+        "aria-expanded",
+        "true",
+      );
+      expect(selectedPRRow()).toHaveTextContent("Old fix");
+      expect(scrolled.at(-1)).toBe(selectedPRRow());
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
+  });
+
   it("shows loading instead of No PR yet on the card and rail while merged PRs load", () => {
     extrasMock.ticketMerged = null;
     renderView({ openPRs: [], assignedIssues: [issue("CCP-371", "Thumbnail backfill")] });

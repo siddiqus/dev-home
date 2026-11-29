@@ -922,6 +922,10 @@ export function WorkdayView(props: WorkdayViewProps) {
       } else if (onlyCurrent && !deck.current.some((t) => t.id === ticketId)) {
         setOnlyCurrent(false);
       }
+      const target = [...deck.current, ...deck.open, ...deck.closed]
+        .find((t) => t.id === ticketId)
+        ?.prs.find((p) => p.pr.html_url === prUrl);
+      if (target?.pr.merged_at) setMergedOpenFor(ticketId);
       intendNav(ticketId);
       select(ticketId);
       setPrPick(prUrl ? { ticketId, url: prUrl } : null);
