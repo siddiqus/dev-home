@@ -419,7 +419,9 @@ export function buildDeck(
   // First run (spec §5.8): seed everything as seen so the deck starts calm.
   const seeding = !state.seeded;
   const ghMentions = new Map<string, GitHubComment[]>();
+  const viewer = inp.viewer?.toLowerCase();
   for (const m of inp.githubMentions) {
+    if (viewer && m.user.login.toLowerCase() === viewer) continue;
     const k = prRef(m.repo_full_name, m.pr_number);
     ghMentions.set(k, [...(ghMentions.get(k) ?? []), m]);
   }

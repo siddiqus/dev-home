@@ -29,6 +29,8 @@ export interface DeckInputs {
   ticketMergedPRs?: GitHubPR[];
   /** `ticketMergedPRs` hasn't loaded yet, so a PR-less tab may still have merged PRs. */
   ticketMergedLoading?: boolean;
+  /** My GitHub login; my own comments don't count as new. */
+  viewer?: string | null;
 }
 
 /** A PR on the deck with its signals and context. */

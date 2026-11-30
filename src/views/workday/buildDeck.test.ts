@@ -747,6 +747,17 @@ describe("buildDeck rail status line", () => {
     );
     expect(deck.open[0].status).toBe("#1 ⏳ Waiting on guru · 13d · 1 new comment");
   });
+
+  it("leaves the viewer's own comments out of the new count and quote", () => {
+    const a = pr(1, { title: "CCP-1 a", updated_at: "2026-10-13T10:00:00Z" });
+    const mine = { user: { login: "Me", avatar_url: "" }, created_at: "2026-10-12T12:00:00Z" };
+    const deck = build(
+      { openPRs: [a], githubMentions: [ghMention(10, 1), ghMention(11, 1, mine)], viewer: "me" },
+      { seeded: true, seen: { [a.html_url]: "2026-10-11T10:00:00Z" } },
+    );
+    expect(deck.open[0].status).toBe("#1 ⏳ Waiting on guru · 13d · 1 new comment");
+    expect(deck.open[0].prs[0].unseenComment?.who).toBe("abu");
+  });
 });
 
 function note(id: number, o: Partial<Note> = {}): Note {
