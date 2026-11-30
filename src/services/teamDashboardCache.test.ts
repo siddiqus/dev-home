@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   MAX_CACHED_DASHBOARDS,
   readDashboardCache,
@@ -25,6 +25,12 @@ const board = (name: string): TeamDashboard => ({
 beforeEach(() => {
   localStorage.clear();
   vi.restoreAllMocks();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-07-01T00:00:00.000Z"));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("dashboard cache storage", () => {
@@ -68,6 +74,29 @@ describe("dashboard cache storage", () => {
     expect(() => writeDashboardCache(2, null, "sig", board("big"))).not.toThrow();
     expect(readDashboardCache(1, null, "sig")).toBeNull();
     expect(readDashboardCache(2, null, "sig")).toBeNull();
+  });
+
+  it("expires the current-sprint slot once its sprint has ended", () => {
+    writeDashboardCache(1, null, "sig", board("A"));
+    writeDashboardCache(1, 7, "sig", board("A"));
+    vi.setSystemTime(new Date("2026-07-10T00:00:01.000Z"));
+    expect(readDashboardCache(1, null, "sig")).toBeNull();
+    expect(readDashboardCache(1, 7, "sig")).not.toBeNull();
+  });
+
+  it("doesn't serve a between-sprints load as the current sprint", () => {
+    writeDashboardCache(1, null, "sig", { ...board("A"), sprint: null });
+    expect(readDashboardCache(1, null, "sig")).toBeNull();
+  });
+
+  it("keeps a board-less team's dashboard", () => {
+    const noBoard = board("A");
+    writeDashboardCache(1, null, "sig", {
+      ...noBoard,
+      team: { ...noBoard.team, board: null },
+      sprint: null,
+    });
+    expect(readDashboardCache(1, null, "sig")).not.toBeNull();
   });
 
   it("ignores a corrupt entry", () => {

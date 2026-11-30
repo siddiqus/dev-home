@@ -84,8 +84,9 @@ describe("teams (localStorage)", () => {
     writeDashboardCache(t.id, null, unversioned, { errors: [] } as any);
     expect(readCachedTeamDashboard(t.id, null)).toBeNull();
 
-    cacheTeamDashboard(t.id, null, { errors: [] } as any);
-    expect(readCachedTeamDashboard(t.id, null)).toEqual({ errors: [] });
+    const current = { errors: [], sprint: { id: 1 } } as any;
+    cacheTeamDashboard(t.id, null, current);
+    expect(readCachedTeamDashboard(t.id, null)).toEqual(current);
   });
 
   describe("export / import", () => {

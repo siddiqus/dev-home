@@ -2,7 +2,7 @@ import type { TeamDashboard } from "../types/teams";
 
 /**
  * Browser cache for team dashboards: the last few team + sprint results, kept
- * until the user hits Refresh. Each entry carries a signature of what produced
+ * until the user hits Refresh (or, for the current sprint, until it ends). Each entry carries a signature of what produced
  * it (see dashboardSignature in teams.ts); a read with a different signature
  * misses, so editing a team never shows the old configuration's data.
  *
@@ -55,8 +55,19 @@ export function readDashboardCache(
     return null;
   }
   if (entry?.signature !== signature || !entry.dashboard) return null;
+  if (sprintId == null && !currentSprintStillCurrent(entry.dashboard)) return null;
   writeIndex([slot, ...readIndex().filter((k) => k !== slot)]);
   return entry.dashboard;
+}
+
+/**
+ * The current-sprint slot goes stale when its sprint ends, or when it was
+ * loaded between sprints, so the next sprint shows up without a Refresh.
+ */
+function currentSprintStillCurrent(dashboard: TeamDashboard): boolean {
+  const { sprint } = dashboard;
+  if (!sprint) return !dashboard.team.board;
+  return !sprint.endDate || new Date(sprint.endDate).getTime() > Date.now();
 }
 
 export function writeDashboardCache(
