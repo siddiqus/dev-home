@@ -1,5 +1,5 @@
 import { JiraIssue, JiraComment } from "../types";
-import { getIssues, postIssuesBulk, getJiraMentions } from "../api/jira";
+import { getIssues, postIssuesBulk, getJiraMentions, getEpicChildren } from "../api/jira";
 import { SETTINGS_EVENT } from "./config";
 
 export async function fetchAssignedIssues(signal?: AbortSignal): Promise<JiraIssue[]> {
@@ -29,6 +29,7 @@ export async function fetchRecentMentions(signal?: AbortSignal): Promise<JiraCom
 // issue (even from another tab or after a remount) never refetches. Failures are
 // evicted so the next open retries.
 const descriptionCache = new Map<string, Promise<string>>();
+const epicChildrenCache = new Map<string, Promise<JiraIssue[]>>();
 // Full issues opened in the drawer, kept for an hour so reopening is instant.
 // The drawer's reload button bypasses it with `force`.
 const ISSUE_DETAIL_TTL_MS = 60 * 60 * 1000;
@@ -38,6 +39,7 @@ if (typeof window !== "undefined") {
   window.addEventListener(SETTINGS_EVENT, () => {
     descriptionCache.clear();
     issueDetailCache.clear();
+    epicChildrenCache.clear();
   });
 }
 
@@ -50,7 +52,10 @@ export function fetchIssueDetail(
   if (!opts.force && cached && Date.now() - cached.at < ISSUE_DETAIL_TTL_MS) {
     return cached.pending;
   }
-  if (opts.force) descriptionCache.delete(key);
+  if (opts.force) {
+    descriptionCache.delete(key);
+    epicChildrenCache.delete(key);
+  }
   const pending = fetchIssuesByKeys([key]).then((issues) => issues[0] ?? null);
   const entry = { at: Date.now(), pending };
   // Only evict our own entry, so a failed stale request can't drop a newer one.
@@ -73,6 +78,17 @@ export function fetchIssueDescription(key: string): Promise<string> {
     pending = fetchIssuesByKeys([key]).then((issues) => issues[0]?.description || "");
     pending.catch(() => descriptionCache.delete(key));
     descriptionCache.set(key, pending);
+  }
+  return pending;
+}
+
+/** Lazily fetch (and cache) an epic's child issues. */
+export function fetchEpicChildren(key: string): Promise<JiraIssue[]> {
+  let pending = epicChildrenCache.get(key);
+  if (!pending) {
+    pending = getEpicChildren(key).then(({ issues }) => issues);
+    pending.catch(() => epicChildrenCache.delete(key));
+    epicChildrenCache.set(key, pending);
   }
   return pending;
 }

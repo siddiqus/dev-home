@@ -6,6 +6,8 @@ import { IconExternalLink, IconRefresh } from "@tabler/icons-react";
 import { JiraIssue } from "../types";
 import type { LinkedPR } from "../types/teams";
 import { useIssueDescription } from "../hooks/useIssueDescription";
+import { useEpicChildren } from "../hooks/useEpicChildren";
+import { ticketClickHandler, useOptionalJiraDrawer } from "../context/JiraDrawerContext";
 import { useIsPhone } from "../hooks/useIsPhone";
 import { useBackClose } from "../hooks/useBackClose";
 import { Avatar } from "./primitives/Avatar";
@@ -142,6 +144,8 @@ export const JiraIssueDrawer: React.FC<JiraIssueDrawerProps> = ({
             isDescLoading={isDescLoading}
             linkedPRs={linkedPRs}
             staleDays={staleDays}
+            baseUrl={baseUrl}
+            show={show}
           />
         ) : loading ? (
           <LoadingRow />
@@ -179,7 +183,9 @@ const JiraDrawerDetails: React.FC<{
   isDescLoading: boolean;
   linkedPRs?: LinkedPR[];
   staleDays?: number;
-}> = ({ issue, description, isDescLoading, linkedPRs, staleDays }) => (
+  baseUrl?: string;
+  show: boolean;
+}> = ({ issue, description, isDescLoading, linkedPRs, staleDays, baseUrl, show }) => (
   <>
     <div className="jira-drawer-content">
       <div className="modal-body-section-header">Description</div>
@@ -221,6 +227,8 @@ const JiraDrawerDetails: React.FC<{
       </div>
     )}
 
+    <EpicChildren issue={issue} show={show} baseUrl={baseUrl} />
+
     {linkedPRs && linkedPRs.length > 0 && (
       <div className="jira-drawer-linked-prs">
         <div className="modal-body-section-header">Linked PRs</div>
@@ -252,3 +260,53 @@ const JiraDrawerDetails: React.FC<{
     )}
   </>
 );
+
+const EpicChildren: React.FC<{ issue: JiraIssue; show: boolean; baseUrl?: string }> = ({
+  issue,
+  show,
+  baseUrl,
+}) => {
+  const { children, loading, failed } = useEpicChildren(issue, show);
+  const openIssue = useOptionalJiraDrawer();
+  if (issue.issueType?.name?.toLowerCase() !== "epic") return null;
+  return (
+    <div className="jira-drawer-children">
+      <div className="modal-body-section-header">
+        Child issues{!loading && !failed ? ` (${children.length})` : ""}
+      </div>
+      {loading ? (
+        <LoadingRow />
+      ) : failed ? (
+        <span className="text-secondary-custom" style={{ fontSize: "0.8125rem" }}>
+          Couldn't load the child issues.
+        </span>
+      ) : children.length === 0 ? (
+        <span className="text-secondary-custom" style={{ fontSize: "0.8125rem" }}>
+          No child issues.
+        </span>
+      ) : (
+        <ul className="jira-drawer-children__list">
+          {children.map((child) => (
+            <li key={child.key} className="jira-drawer-children__item">
+              <IssueTypeIcon type={child.issueType} size={14} />
+              <a
+                href={jiraBrowseUrl(baseUrl, child.key)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="jira-drawer-children__key"
+                onClick={ticketClickHandler(openIssue, child.key)}
+              >
+                {child.key}
+              </a>
+              <span className="jira-drawer-children__summary">{child.summary}</span>
+              <StatusBadge
+                statusName={child.status.name}
+                colorName={child.status.statusCategory?.colorName ?? ""}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+};

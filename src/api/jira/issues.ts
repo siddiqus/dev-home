@@ -183,6 +183,38 @@ export async function postIssuesBulk(args: {
   return { issues: results.flat().map((issue) => mapIssue(issue, { withDetail })) };
 }
 
+/** Upper bound on an epic's children fetched across pages. */
+const MAX_EPIC_CHILDREN = 500;
+
+/** An epic's child issues in Jira's rank order, with issue type for the icons. */
+export async function getEpicChildren(
+  epicKey: string,
+  signal?: AbortSignal,
+): Promise<{ issues: any[] }> {
+  const jira = jiraClient();
+  const jql = `parent = "${epicKey}" ORDER BY rank ASC`;
+  const raw: any[] = [];
+  let nextPageToken: string | undefined;
+  do {
+    const payload: Record<string, any> = {
+      jql,
+      fields: [...BASE_ISSUE_FIELDS, "issuetype"],
+      maxResults: 100,
+    };
+    if (nextPageToken) payload.nextPageToken = nextPageToken;
+    const { data } = await jira.post("/search/jql", payload, { signal });
+    raw.push(...(data.issues || []));
+    nextPageToken = data.nextPageToken || undefined;
+  } while (nextPageToken && raw.length < MAX_EPIC_CHILDREN);
+
+  return {
+    issues: raw.map((issue) => ({
+      ...mapIssue(issue),
+      issueType: { name: issue.fields?.issuetype?.name || null },
+    })),
+  };
+}
+
 /**
  * GET /api/jira/mentions → getJiraMentions()
  * Fetch recent comments that mention the current user.

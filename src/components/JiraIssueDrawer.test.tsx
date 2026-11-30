@@ -5,6 +5,9 @@ vi.mock("../hooks/useIssueDescription", () => ({
   useIssueDescription: () => ({ description: null, loading: false }),
 }));
 
+const fetchEpicChildren = vi.fn();
+vi.mock("../services/jira", () => ({ fetchEpicChildren: (k: string) => fetchEpicChildren(k) }));
+
 import { JiraIssueDrawer } from "./JiraIssueDrawer";
 import type { JiraIssue } from "../types";
 
@@ -96,5 +99,57 @@ describe("JiraIssueDrawer", () => {
     render(<JiraIssueDrawer issue={null} show={false} loadingKey="CCP-1" onHide={onHide} />);
     fireEvent.click(await screen.findByText("CCP-1"));
     expect(onHide).not.toHaveBeenCalled();
+  });
+
+  const issueOfType = (key: string, type: string) =>
+    ({
+      key,
+      summary: "Big thing",
+      status: {
+        name: "In Progress",
+        statusCategory: { key: "indeterminate", colorName: "yellow" },
+      },
+      priority: { name: "Medium", iconUrl: "" },
+      assignee: null,
+      project: { key: "CCP", name: "Content" },
+      issueType: { name: type, iconUrl: "" },
+    }) as unknown as JiraIssue;
+
+  it("lists an epic's child issues with their keys and statuses", async () => {
+    fetchEpicChildren.mockReset().mockResolvedValue([
+      {
+        ...issueOfType("CCP-11", "Task"),
+        summary: "First part",
+        status: { name: "Done", statusCategory: { key: "done", colorName: "green" } },
+      },
+      { ...issueOfType("CCP-12", "Bug"), summary: "Second part" },
+    ]);
+    render(
+      <JiraIssueDrawer
+        issue={issueOfType("CCP-10", "Epic")}
+        show
+        baseUrl="https://x.atlassian.net"
+        onHide={() => {}}
+      />,
+    );
+    const section = (await screen.findByText("Child issues (2)")).closest(
+      ".jira-drawer-children",
+    ) as HTMLElement;
+    expect(fetchEpicChildren).toHaveBeenCalledWith("CCP-10");
+    expect(within(section).getByRole("link", { name: "CCP-11" })).toHaveAttribute(
+      "href",
+      "https://x.atlassian.net/browse/CCP-11",
+    );
+    expect(within(section).getByText("First part")).toBeInTheDocument();
+    expect(within(section).getByText("Done")).toBeInTheDocument();
+    expect(within(section).getByText("Second part")).toBeInTheDocument();
+  });
+
+  it("doesn't look up children for issues that aren't epics", async () => {
+    fetchEpicChildren.mockReset();
+    render(<JiraIssueDrawer issue={issueOfType("CCP-3", "Story")} show onHide={() => {}} />);
+    await screen.findByText("CCP-3: Big thing");
+    expect(screen.queryByText(/Child issues/)).toBeNull();
+    expect(fetchEpicChildren).not.toHaveBeenCalled();
   });
 });
