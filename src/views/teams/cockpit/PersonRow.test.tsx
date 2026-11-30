@@ -10,8 +10,7 @@ describe("PersonRow", () => {
     render(<PersonRow member={tashfia!} max={7} onClick={vi.fn()} />);
 
     const row = screen.getByRole("button", { name: /Tashfia/ });
-    expect(row).toHaveTextContent("WIP 4 · Done 2 · PRs 3/1");
-    expect(screen.getByTitle("3 open, 1 merged")).toBeInTheDocument();
+    expect(row).toHaveTextContent("WIP 4 · Done 2 · PRs: 3 open, 1 merged");
   });
 
   it("shows the stalled chip and the check-in flag only when there's something to say", () => {

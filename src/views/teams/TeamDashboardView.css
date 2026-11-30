@@ -289,7 +289,7 @@
    frame never slides under the switch. */
 .people-view {
   display: grid;
-  grid-template-columns: 320px minmax(0, 1fr);
+  grid-template-columns: 400px minmax(0, 1fr);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-bg-panel);
@@ -368,6 +368,7 @@
 .person-row__stats {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   color: var(--color-text-secondary);
   font-size: 0.6875rem;

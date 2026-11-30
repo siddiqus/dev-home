@@ -39,10 +39,7 @@ export function PersonRow({ member: w, max, onClick, selected }: Props) {
       </span>
       <StatusBar byStatus={w.byStatus} max={max} height={6} />
       <span className="person-row__stats">
-        WIP {w.wip} · Done {w.doneCount} ·{" "}
-        <span title={`${w.prOpen} open, ${w.prMerged} merged`}>
-          PRs {w.prOpen}/{w.prMerged}
-        </span>
+        WIP {w.wip} · Done {w.doneCount} · PRs: {w.prOpen} open, {w.prMerged} merged
         {w.stalledCount > 0 && (
           <span
             className="badge rounded-pill"

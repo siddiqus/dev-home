@@ -97,7 +97,7 @@ describe("LoadDistribution", () => {
     );
 
     expect(screen.getByRole("button", { name: /Tashfia/ })).toHaveTextContent(
-      "WIP 4 · Done 2 · PRs 3/1",
+      "WIP 4 · Done 2 · PRs: 3 open, 1 merged",
     );
     expect(screen.queryByText(/stalest/)).not.toBeInTheDocument();
   });
