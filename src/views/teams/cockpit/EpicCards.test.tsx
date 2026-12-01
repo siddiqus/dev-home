@@ -9,6 +9,21 @@ describe("EpicCards", () => {
     expect(screen.getByText("No epics")).toBeInTheDocument();
   });
 
+  it("opens the No epic bucket's tickets when its card is clicked", () => {
+    const onOpenNoEpic = vi.fn();
+    const onOpenRef = vi.fn();
+    render(
+      <EpicCards
+        epics={dashboardFixture.epics}
+        onOpenRef={onOpenRef}
+        onOpenNoEpic={onOpenNoEpic}
+      />,
+    );
+    fireEvent.click(screen.getByText("No epic"));
+    expect(onOpenNoEpic).toHaveBeenCalledTimes(1);
+    expect(onOpenRef).not.toHaveBeenCalled();
+  });
+
   it("marks each real epic with the epic icon instead of a header", () => {
     render(<EpicCards epics={dashboardFixture.epics} />);
     expect(screen.queryByText(/Epics ·/i)).not.toBeInTheDocument();
@@ -64,7 +79,7 @@ describe("EpicCards", () => {
   it("renders No epic bucket with distinct styling", () => {
     render(<EpicCards epics={dashboardFixture.epics} />);
     // The "No epic" card has a specific title attribute
-    const noEpicCard = screen.getByTitle("Synthetic bucket for tickets without an epic");
+    const noEpicCard = screen.getByTitle("View the tickets without an epic");
     expect(noEpicCard).toHaveClass("epic-card--none");
   });
 

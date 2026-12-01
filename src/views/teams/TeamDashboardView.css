@@ -114,7 +114,6 @@
   border-style: dashed;
   background: transparent;
   color: var(--color-text-secondary);
-  cursor: default;
 }
 .epic-card--none:hover {
   background: transparent;

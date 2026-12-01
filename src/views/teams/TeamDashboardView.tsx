@@ -203,6 +203,13 @@ export function TeamDashboardView({
   const [drawerReloading, setDrawerReloading] = useState(false);
   // Issue key being fetched; the drawer opens on it right away with a spinner.
   const [drawerLoadingKey, setDrawerLoadingKey] = useState<string | null>(null);
+  const [noEpicOpen, setNoEpicOpen] = useState(false);
+  const noEpicGroup = useMemo(() => {
+    if (!noEpicOpen || !dashboard) return null;
+    const bucket = dashboard.epics.find((e) => e.key === null);
+    const keys = new Set(bucket?.issueKeys ?? []);
+    return { name: "No epic", issues: dashboard.issues.filter((i) => keys.has(i.key)) };
+  }, [noEpicOpen, dashboard]);
 
   const openIssue = useCallback(
     (key: string) => {
@@ -451,7 +458,11 @@ export function TeamDashboardView({
                 {!jiraError && (
                   <div className={sprintView === "overview" ? undefined : "d-none"}>
                     <div className="mb-3">
-                      <EpicCards epics={dashboard.epics} onOpenRef={openRef} />
+                      <EpicCards
+                        epics={dashboard.epics}
+                        onOpenRef={openRef}
+                        onOpenNoEpic={() => setNoEpicOpen(true)}
+                      />
                     </div>
                     <div className="row g-3 mb-3">
                       <div className="col-lg-5">
@@ -570,6 +581,7 @@ export function TeamDashboardView({
         onHide={() => {
           setDrawerIssue(null);
           setDrawerLoadingKey(null);
+          setNoEpicOpen(false);
         }}
         baseUrl={jiraBaseUrl}
         linkedPRs={drawerPRs}
@@ -577,6 +589,7 @@ export function TeamDashboardView({
         onReload={reloadIssue}
         reloading={drawerReloading}
         loadingKey={drawerLoadingKey}
+        ticketGroup={noEpicGroup}
       />
 
       <PRDetailModal pr={modalPR} onHide={() => setModalPR(null)} jiraBaseUrl={jiraBaseUrl} />

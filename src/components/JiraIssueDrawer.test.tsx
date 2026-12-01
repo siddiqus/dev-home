@@ -115,7 +115,7 @@ describe("JiraIssueDrawer", () => {
       issueType: { name: type, iconUrl: "" },
     }) as unknown as JiraIssue;
 
-  it("lists an epic's child issues with their keys and statuses", async () => {
+  it("keeps an epic's child issues on their own tab, grouped by status", async () => {
     fetchEpicChildren.mockReset().mockResolvedValue([
       {
         ...issueOfType("CCP-11", "Task"),
@@ -123,6 +123,11 @@ describe("JiraIssueDrawer", () => {
         status: { name: "Done", statusCategory: { key: "done", colorName: "green" } },
       },
       { ...issueOfType("CCP-12", "Bug"), summary: "Second part" },
+      {
+        ...issueOfType("CCP-13", "Task"),
+        summary: "Third part",
+        status: { name: "To Do", statusCategory: { key: "new", colorName: "blue-gray" } },
+      },
     ]);
     render(
       <JiraIssueDrawer
@@ -132,17 +137,56 @@ describe("JiraIssueDrawer", () => {
         onHide={() => {}}
       />,
     );
-    const section = (await screen.findByText("Child issues (2)")).closest(
-      ".jira-drawer-children",
-    ) as HTMLElement;
+    const tab = await screen.findByRole("button", { name: "Child issues 3" });
     expect(fetchEpicChildren).toHaveBeenCalledWith("CCP-10");
-    expect(within(section).getByRole("link", { name: "CCP-11" })).toHaveAttribute(
+    expect(screen.getByText("1 of 3 done")).toBeInTheDocument();
+    expect(screen.queryByText("First part")).toBeNull();
+
+    fireEvent.click(tab);
+    const groups = document.querySelectorAll(".issue-status-groups__group");
+    expect([...groups].map((g) => g.querySelector("h3")?.textContent)).toEqual([
+      "In Progress1",
+      "To Do1",
+      "Done1",
+    ]);
+    expect(within(groups[2] as HTMLElement).getByRole("link", { name: "CCP-11" })).toHaveAttribute(
       "href",
       "https://x.atlassian.net/browse/CCP-11",
     );
-    expect(within(section).getByText("First part")).toBeInTheDocument();
-    expect(within(section).getByText("Done")).toBeInTheDocument();
-    expect(within(section).getByText("Second part")).toBeInTheDocument();
+    expect(within(groups[2] as HTMLElement).getByText("First part")).toBeInTheDocument();
+    expect(within(groups[0] as HTMLElement).getByText("Second part")).toBeInTheDocument();
+  });
+
+  it("lists a ticket group, like No epic, without looking anything up", async () => {
+    fetchEpicChildren.mockReset();
+    render(
+      <JiraIssueDrawer
+        issue={null}
+        show={false}
+        ticketGroup={{
+          name: "No epic",
+          issues: [
+            { key: "CCP-21", summary: "Loose end", status: "Done", statusCategory: "done" },
+            {
+              key: "CCP-22",
+              summary: "Odd job",
+              status: "Code Review",
+              statusCategory: "indeterminate",
+            },
+          ],
+        }}
+        onHide={() => {}}
+      />,
+    );
+    expect(await screen.findByText("No epic")).toBeInTheDocument();
+    expect(screen.getByText("1 of 2 done")).toBeInTheDocument();
+    const groups = document.querySelectorAll(".issue-status-groups__group");
+    expect([...groups].map((g) => g.querySelector("h3")?.textContent)).toEqual([
+      "In Review1",
+      "Done1",
+    ]);
+    expect(screen.getByText("Odd job")).toBeInTheDocument();
+    expect(fetchEpicChildren).not.toHaveBeenCalled();
   });
 
   it("doesn't look up children for issues that aren't epics", async () => {

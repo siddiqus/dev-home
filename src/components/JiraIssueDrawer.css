@@ -140,41 +140,14 @@
   border-top: 1px solid var(--color-border);
 }
 
-.jira-issue-drawer .jira-drawer-children {
+.jira-issue-drawer .jira-drawer-tabs {
   flex-shrink: 0;
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--color-border);
 }
 
-.jira-drawer-children__list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.8125rem;
-}
-
-.jira-drawer-children__item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.jira-drawer-children__key {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-.jira-drawer-children__summary {
+.jira-issue-drawer .jira-drawer-list {
   flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .jira-issue-drawer .jira-drawer-linked-prs {

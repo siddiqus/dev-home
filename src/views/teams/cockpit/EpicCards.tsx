@@ -4,6 +4,7 @@ import { STALLED_CHIP_STYLE } from "./staleTone";
 interface Props {
   epics: DashboardEpic[];
   onOpenRef?: (ref: Ref) => void;
+  onOpenNoEpic?: () => void;
 }
 
 /** Jira's purple epic badge; the No epic bucket gets a dashed, grey one. */
@@ -35,7 +36,7 @@ function EpicIcon({ none }: { none: boolean }) {
   );
 }
 
-export function EpicCards({ epics, onOpenRef }: Props) {
+export function EpicCards({ epics, onOpenRef, onOpenNoEpic }: Props) {
   if (epics.length === 0) {
     return (
       <div className="border rounded p-3 text-center text-muted">
@@ -55,8 +56,8 @@ export function EpicCards({ epics, onOpenRef }: Props) {
           <div
             key={epic.key ?? "none"}
             className={`epic-card${isNoEpic ? " epic-card--none" : ""}`}
-            onClick={epic.key ? () => onOpenRef?.({ kind: "issue", key: epic.key! }) : undefined}
-            title={epic.key ? `View ${epic.key}` : "Synthetic bucket for tickets without an epic"}
+            onClick={epic.key ? () => onOpenRef?.({ kind: "issue", key: epic.key! }) : onOpenNoEpic}
+            title={epic.key ? `View ${epic.key}` : "View the tickets without an epic"}
           >
             <div className="epic-card__head">
               <EpicIcon none={isNoEpic} />

@@ -1,0 +1,83 @@
+.issue-progress {
+  margin-top: 8px;
+}
+
+.issue-progress__bar {
+  display: flex;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgba(125, 125, 125, 0.15);
+}
+
+.issue-progress__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 4px;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+
+.issue-progress__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.issue-status-dot {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.issue-status-groups__group + .issue-status-groups__group {
+  margin-top: 12px;
+}
+
+.issue-status-groups__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.issue-status-groups__count {
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+
+.issue-status-groups__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+}
+
+.issue-status-groups__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 26px;
+}
+
+.issue-status-groups__key {
+  flex-shrink: 0;
+  min-width: 4.5em;
+  white-space: nowrap;
+}
+
+.issue-status-groups__summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
