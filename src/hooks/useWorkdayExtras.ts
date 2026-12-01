@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GitHubPR } from "../types";
 import { mergedSince } from "../services/github";
 import {
@@ -39,7 +39,7 @@ export function useWorkdayExtras(
   since: Date,
   refreshKey: number,
   opts: WorkdayExtrasOptions,
-): WorkdayExtras {
+): WorkdayExtras & { patchMerged: (fresh: GitHubPR) => void } {
   const { needsDone, assigned, pollKey = 0 } = opts;
   // The pollKey each effect last ran under: a change means the interval fired
   // while mounted, so refetch past the cache and keep showing the old data.
@@ -110,6 +110,23 @@ export function useWorkdayExtras(
         : extras.ticketMerged,
     [extras.ticketMerged, sinceMs],
   );
+  const patchMerged = useCallback(
+    (fresh: GitHubPR) =>
+      setExtras((prev) => {
+        const list = prev.ticketMerged.data;
+        if (!list?.some((p) => p.html_url === fresh.html_url)) return prev;
+        const ticketMerged = {
+          data: list.map((p) => (p.html_url === fresh.html_url ? fresh : p)),
+          error: null,
+        };
+        rememberWorkdayStable(refreshKey, { ticketMerged });
+        return { ...prev, ticketMerged };
+      }),
+    [refreshKey],
+  );
   const sprint = useMemo(() => sprintParts(assigned, new Date()), [assigned]);
-  return useMemo(() => ({ ...extras, merged, ...sprint }), [extras, merged, sprint]);
+  return useMemo(
+    () => ({ ...extras, merged, ...sprint, patchMerged }),
+    [extras, merged, sprint, patchMerged],
+  );
 }

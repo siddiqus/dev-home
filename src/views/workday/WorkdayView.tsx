@@ -324,6 +324,7 @@ export function WorkdayView(props: WorkdayViewProps) {
     assigned,
     pollKey,
   });
+  const { patchMerged } = extras;
   // The merged list as last loaded: a refresh or lookback change refetches it
   // from empty, which would otherwise drop the Merged recently group until it lands.
   const lastMerged = useRef<GitHubPR[] | null>(null);
@@ -661,10 +662,11 @@ export function WorkdayView(props: WorkdayViewProps) {
   const onModalPRRefreshed = useCallback(
     (fresh: GitHubPR) => {
       onPRRefreshed?.(fresh);
+      if (fresh.merged_at) patchMerged(fresh);
       markSeen({ [fresh.html_url]: fresh.updated_at }, stamp());
       setSelectedPR((cur) => (cur?.html_url === fresh.html_url ? fresh : cur));
     },
-    [onPRRefreshed, markSeen, stamp],
+    [onPRRefreshed, patchMerged, markSeen, stamp],
   );
 
   // Dwell: after 1.5s on a card, every PR on it is seen at its updated_at, and a

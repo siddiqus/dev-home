@@ -135,6 +135,24 @@ describe("useWorkdayExtras", () => {
     expect(fetchWorkdayStable).toHaveBeenCalledTimes(1);
   });
 
+  it("swaps a PR refreshed from its modal into the merged list, kept for the next visit", async () => {
+    const url = "https://github.com/o/r/pull/1";
+    vi.mocked(fetchWorkdayStable).mockResolvedValue({
+      ticketMerged: ok([
+        { number: 1, html_url: url, title: "old", merged_at: "2026-10-28T09:00:00Z" },
+      ] as GitHubPR[]),
+    });
+    const hook = await mountLoaded(0);
+    const fresh = { number: 1, html_url: url, title: "new", merged_at: "2026-10-28T09:00:00Z" };
+    act(() => hook.result.current.patchMerged(fresh as GitHubPR));
+    expect(hook.result.current.ticketMerged.data?.[0].title).toBe("new");
+    hook.unmount();
+
+    const { result } = renderHook(() => useWorkdayExtras(true, since, 0, { needsDone: true }));
+    expect(result.current.ticketMerged.data?.[0].title).toBe("new");
+    expect(fetchWorkdayStable).toHaveBeenCalledTimes(1);
+  });
+
   it("leaves the done-since parts unfetched while Focus or List is showing", async () => {
     const { result } = renderHook(() =>
       useWorkdayExtras(true, since, 0, { needsDone: false, assigned: noneAssigned }),
