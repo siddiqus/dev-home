@@ -205,6 +205,30 @@ describe("MergeButton", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Added app#12 to the merge queue");
   });
 
+  it("offers Merge again once GitHub drops the queued PR from the queue", async () => {
+    vi.mocked(fetchMergeOptions).mockResolvedValue({ ...OPTIONS, queue: true });
+    const tree = (pr: GitHubPR) => (
+      <ViewerLoginContext.Provider value="me">
+        <MergeProvider onMerged={onMerged} openPRs={[pr]}>
+          <MergeButton pr={pr} fallback={<span>In merge queue chip</span>} />
+        </MergeProvider>
+      </ViewerLoginContext.Provider>
+    );
+    const { rerender } = render(tree(readyPR()));
+    fireEvent.click(screen.getByRole("button", { name: "Merge" }));
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Add to merge queue?" }));
+    await settle();
+    expect(screen.getByText("Queued")).toBeInTheDocument();
+
+    rerender(tree(readyPR({ in_merge_queue: true })));
+    expect(screen.getByText("In merge queue chip")).toBeInTheDocument();
+
+    rerender(tree(readyPR()));
+    expect(screen.queryByText("Queued")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Merge" })).toBeInTheDocument();
+  });
+
   it("shows GitHub's reason when the merge is refused, and resets", async () => {
     vi.mocked(mergePR).mockRejectedValue(
       Object.assign(new Error("GitHub GraphQL error: Head branch was modified"), {

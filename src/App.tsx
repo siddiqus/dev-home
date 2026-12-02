@@ -482,6 +482,7 @@ export default function App() {
       notesApi={notesApi}
       jiraBaseUrl={jiraBaseUrl}
       githubUsername={githubUsername}
+      openPRs={openPRs}
       onMerged={refreshOpenPRs}
       onApproved={refreshReviews}
       onReviewRequested={refreshAfterReviewRequest}

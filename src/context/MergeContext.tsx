@@ -1,4 +1,12 @@
-import React, { useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import type { GitHubPR } from "../types";
 import type { MergeMethod, MergeOptions } from "../api/github";
 import { toApiError } from "../api/http/errors";
@@ -12,7 +20,7 @@ import { ViewerLoginContext } from "./ViewerLoginContext";
 export type MergeOutcome = "merged" | "queued";
 
 interface MergeApi {
-  /** PRs merged or queued from here this session, by URL, until a refresh drops them. */
+  /** PRs merged or queued from here this session, by URL, until the open PRs show them queued. */
   done: ReadonlyMap<string, MergeOutcome>;
   /** The PR's merge options (cached), or null after toasting why they didn't load. */
   prepare(pr: GitHubPR): Promise<MergeOptions | null>;
@@ -65,11 +73,13 @@ export function nameList(names: string[]): string {
  * `onReviewRequested` (with the PR, so mine and others' can refresh different lists).
  */
 export function MergeProvider({
+  openPRs,
   onMerged,
   onApproved,
   onReviewRequested,
   children,
 }: {
+  openPRs?: readonly GitHubPR[];
   onMerged?: () => void;
   onApproved?: () => void;
   onReviewRequested?: (pr: GitHubPR) => void;
@@ -87,6 +97,16 @@ export function MergeProvider({
     open: boolean;
     seq: number;
   } | null>(null);
+  useEffect(() => {
+    const queued = openPRs?.filter((pr) => pr.in_merge_queue).map((pr) => pr.html_url);
+    if (!queued?.length) return;
+    setDone((prev) => {
+      if (!queued.some((url) => prev.has(url))) return prev;
+      const next = new Map(prev);
+      for (const url of queued) next.delete(url);
+      return next;
+    });
+  }, [openPRs]);
   const toast = useToast(3000);
   const { show } = toast;
   const onMergedRef = useRef(onMerged);

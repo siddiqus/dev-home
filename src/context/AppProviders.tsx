@@ -10,6 +10,7 @@ export function AppProviders({
   notesApi,
   jiraBaseUrl,
   githubUsername,
+  openPRs,
   onMerged,
   onApproved,
   onReviewRequested,
@@ -18,6 +19,8 @@ export function AppProviders({
   notesApi: NotesApi;
   jiraBaseUrl?: string;
   githubUsername?: string;
+  /** My open PRs, so a Merge button's "Queued" gives way to GitHub's queue state. */
+  openPRs?: readonly GitHubPR[];
   /** After a Merge button merges (or queues) a PR: refresh the open PRs. */
   onMerged?: () => void;
   /** After an Approve button approves a PR: refresh the reviews. */
@@ -31,6 +34,7 @@ export function AppProviders({
       <JiraDrawerProvider baseUrl={jiraBaseUrl}>
         <ViewerLoginContext.Provider value={githubUsername ?? ""}>
           <MergeProvider
+            openPRs={openPRs}
             onMerged={onMerged}
             onApproved={onApproved}
             onReviewRequested={onReviewRequested}
