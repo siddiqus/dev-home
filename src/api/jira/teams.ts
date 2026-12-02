@@ -80,14 +80,18 @@ export async function searchBoards(args: { q: string }): Promise<{ boards: any[]
 
 const SPRINT_CACHE_TTL_MS = 30 * 60 * 1000;
 const MAX_CLOSED_SPRINTS = 25;
-const sprintCache = new Map<string, { at: number; value: Promise<{ sprints: any[] }> }>();
+const sprintCache = new Map<
+  string,
+  { at: number; value: Promise<{ sprints: any[] }>; sprints?: any[] }
+>();
 
 /**
  * GET /api/teams-jira/boards/:id/sprints → getBoardSprints({ id })
  * The board's own active sprints plus its most recent closed ones: active first,
  * then closed by most recent end date. The Agile API lists sprints oldest-first,
  * so every page is read to reach the newest. Cached per board for 30 minutes
- * (closed sprints rarely change); pass `force` to bypass.
+ * while one of its sprints is running (closed sprints rarely change), so a
+ * sprint started or ended since shows up without a Refresh; pass `force` to bypass.
  */
 export function getBoardSprints(args: {
   id: number;
@@ -99,13 +103,35 @@ export function getBoardSprints(args: {
   }
   const key = `${requireSettings().jiraBaseUrl}|${boardId}`;
   const hit = sprintCache.get(key);
-  if (!args.force && hit && Date.now() - hit.at < SPRINT_CACHE_TTL_MS) return hit.value;
+  if (
+    !args.force &&
+    hit &&
+    Date.now() - hit.at < SPRINT_CACHE_TTL_MS &&
+    (!hit.sprints || hasRunningSprint(hit.sprints))
+  ) {
+    return hit.value;
+  }
   const value = loadBoardSprints(boardId);
-  sprintCache.set(key, { at: Date.now(), value });
-  value.catch(() => {
-    if (sprintCache.get(key)?.value === value) sprintCache.delete(key);
-  });
+  const entry: { at: number; value: Promise<{ sprints: any[] }>; sprints?: any[] } = {
+    at: Date.now(),
+    value,
+  };
+  sprintCache.set(key, entry);
+  value.then(
+    ({ sprints }) => {
+      entry.sprints = sprints;
+    },
+    () => {
+      if (sprintCache.get(key)?.value === value) sprintCache.delete(key);
+    },
+  );
   return value;
+}
+
+function hasRunningSprint(sprints: any[]): boolean {
+  return sprints.some(
+    (s) => s.state === "active" && (!s.endDate || new Date(s.endDate).getTime() > Date.now()),
+  );
 }
 
 /** Test hook: drop cached sprint lists. */

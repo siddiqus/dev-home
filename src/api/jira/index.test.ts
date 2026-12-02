@@ -842,8 +842,11 @@ describe("Jira API", () => {
       const adapter = vi.fn(async (config: any) => {
         const startAt = Number(config.params.startAt);
         const ids = Array.from({ length: startAt === 0 ? 50 : 10 }, (_, i) => startAt + i + 1);
+        const values: any[] = ids.map(sprint);
+        if (startAt > 0)
+          values.push({ id: 99, name: "Now", state: "active", endDate: "2999-01-01" });
         return {
-          data: { values: ids.map(sprint), isLast: startAt > 0 },
+          data: { values, isLast: startAt > 0 },
           status: 200,
           statusText: "OK",
           headers: {},
@@ -854,13 +857,44 @@ describe("Jira API", () => {
 
       const { sprints } = await getBoardSprints({ id: 7 });
       expect(adapter).toHaveBeenCalledTimes(2);
-      expect(sprints).toHaveLength(25);
-      expect(sprints[0].id).toBe(60);
+      expect(sprints).toHaveLength(26);
+      expect(sprints[0].id).toBe(99);
+      expect(sprints[1].id).toBe(60);
 
       await getBoardSprints({ id: 7 });
       expect(adapter).toHaveBeenCalledTimes(2);
       await getBoardSprints({ id: 7, force: true });
       expect(adapter).toHaveBeenCalledTimes(4);
+    });
+
+    it("refetches a cached list once it has no running sprint", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-12-01T00:00:00.000Z"));
+      try {
+        let values: any[] = [{ id: 1, name: "S1", state: "closed", endDate: "2026-11-30" }];
+        const adapter = vi.fn(async (config: any) => ({
+          data: { values, isLast: true },
+          status: 200,
+          statusText: "OK",
+          headers: {},
+          config,
+        }));
+        httpMock.adapter = adapter;
+
+        await getBoardSprints({ id: 9 });
+        values = [{ id: 2, name: "S2", state: "active", endDate: "2026-12-10" }];
+        expect((await getBoardSprints({ id: 9 })).sprints[0].id).toBe(2);
+        expect(adapter).toHaveBeenCalledTimes(2);
+
+        await getBoardSprints({ id: 9 });
+        expect(adapter).toHaveBeenCalledTimes(2);
+
+        vi.setSystemTime(new Date("2026-12-10T00:00:01.000Z"));
+        await getBoardSprints({ id: 9 });
+        expect(adapter).toHaveBeenCalledTimes(3);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     // Board 5868 (Origami) also lists NP's active sprint from board 5902, because
