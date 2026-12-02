@@ -456,7 +456,7 @@ describe("getReviews", () => {
     const { reviews, reviewing } = await getReviews();
     // One request per search, so they run in parallel instead of sequentially.
     const queries = graphqlBodies().map((b) => b.variables.query);
-    expect(graphqlBodies().every((b) => b.variables.first === 50)).toBe(true);
+    expect(graphqlBodies().every((b) => b.variables.first === 10)).toBe(true);
     expect(queries).toHaveLength(3);
     expect(queries[0]).toMatch(/^review-requested:testuser /);
     expect(queries[1]).toMatch(/^reviewed-by:testuser -author:testuser /);
@@ -466,6 +466,26 @@ describe("getReviews", () => {
       [2, false],
     ]);
     expect(reviewing.map((pr) => pr.number).sort()).toEqual([1, 3]);
+  });
+  it("pages through review requests instead of asking for them all at once", async () => {
+    adapter.mockImplementation(async (config: any) => {
+      if (!String(config.url).endsWith("/graphql")) throw notFound(config);
+      const { variables } = typeof config.data === "string" ? JSON.parse(config.data) : config.data;
+      if (!String(variables.query).startsWith("review-requested")) {
+        return ok(config, { data: { search: { nodes: [] } } });
+      }
+      const search = variables.after
+        ? { nodes: [prNode(2)], pageInfo: { hasNextPage: false, endCursor: null } }
+        : { nodes: [prNode(1)], pageInfo: { hasNextPage: true, endCursor: "c1" } };
+      return ok(config, { data: { search } });
+    });
+
+    const { reviews } = await getReviews();
+    const requested = graphqlBodies().filter((b) =>
+      String(b.variables.query).startsWith("review-requested"),
+    );
+    expect(requested.map((b) => b.variables.after ?? null)).toEqual([null, "c1"]);
+    expect(reviews.map((pr) => pr.number)).toEqual([1, 2]);
   });
 });
 

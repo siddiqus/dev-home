@@ -73,8 +73,9 @@ const PR_STATUS_FIELDS = `mergeable
  * no thread state).
  */
 export const REVIEW_SEARCH_QUERY = `
-  query ReviewPRs($query: String!, $first: Int!) {
-    search(query: $query, type: ISSUE, first: $first) {
+  query ReviewPRs($query: String!, $first: Int!, $after: String) {
+    search(query: $query, type: ISSUE, first: $first, after: $after) {
+      pageInfo { hasNextPage endCursor }
       nodes {
         ... on PullRequest {
           ${PR_BASE_FIELDS}

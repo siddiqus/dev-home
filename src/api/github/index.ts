@@ -51,19 +51,28 @@ function myOpenPrsQuery(username: string): string {
   return `author:${username} type:pr state:open updated:>=${monthsAgo()}`;
 }
 
-/** Every page of the user's open PRs, 100 (GitHub's max) at a time. */
-async function searchMyOpenPrs(query: string, signal?: AbortSignal): Promise<any[]> {
-  const search = myOpenPrsQuery(requireSettings().githubUsername);
+/** Every page of a PR search, `first` at a time. */
+async function searchAllPages(
+  query: string,
+  search: string,
+  first: number,
+  signal?: AbortSignal,
+): Promise<any[]> {
   const nodes: any[] = [];
   let after: string | null = null;
   do {
     const result: {
       search: { nodes: any[]; pageInfo?: { hasNextPage: boolean; endCursor: string | null } };
-    } = await githubGraphql(query, { query: search, first: 100, after }, { signal });
-    nodes.push(...(result.search.nodes || []));
-    after = result.search.pageInfo?.hasNextPage ? result.search.pageInfo.endCursor : null;
+    } = await githubGraphql(query, { query: search, first, after }, { signal });
+    nodes.push(...(result.search?.nodes || []));
+    after = result.search?.pageInfo?.hasNextPage ? result.search.pageInfo.endCursor : null;
   } while (after);
   return nodes;
+}
+
+/** Every page of the user's open PRs, 100 (GitHub's max) at a time. */
+function searchMyOpenPrs(query: string, signal?: AbortSignal): Promise<any[]> {
+  return searchAllPages(query, myOpenPrsQuery(requireSettings().githubUsername), 100, signal);
 }
 
 /**
@@ -108,14 +117,12 @@ export async function getReviews(
 
   // Three requests in parallel, not one aliased query: GitHub resolves aliased
   // searches sequentially, so the single request cost the sum of all three.
-  const search = async (query: string) => {
-    const result = await githubGraphql<{ search: { nodes: any[] } }>(
-      REVIEW_SEARCH_QUERY,
-      { query, first: 50 },
-      { signal },
+  // Pages of 10: each PR carries checks, reviews and threads, and 25+ in one
+  // page runs past GitHub's ~10s gateway timeout (502/504).
+  const search = async (query: string) =>
+    (await searchAllPages(REVIEW_SEARCH_QUERY, query, 10, signal)).filter(
+      (n: any) => n && n.number,
     );
-    return (result.search?.nodes || []).filter((n: any) => n && n.number);
-  };
   const [requested, reviewedBy, commented] = await Promise.all([
     search(`review-requested:${user} ${base}`),
     search(`reviewed-by:${user} -author:${user} ${base}`),
