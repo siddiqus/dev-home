@@ -40,4 +40,31 @@ describe("NoteEditorModal", () => {
       expect(onEdit).toHaveBeenCalledWith(7, expect.objectContaining({ title: "New title" })),
     );
   });
+
+  it("keeps checklists as GFM task items and saves a ticked box", async () => {
+    const onEdit = vi.fn(async () => {});
+    render(
+      <NoteEditorModal
+        show
+        note={{ ...note, content: "- [ ] buy milk\n- [x] call bank" }}
+        onHide={() => {}}
+        onSave={vi.fn()}
+        onEdit={onEdit}
+        jiraBaseUrl=""
+      />,
+    );
+    await screen.findByDisplayValue("Old title");
+    const boxes = await screen.findAllByRole("checkbox");
+    expect(boxes.map((b) => (b as HTMLInputElement).checked)).toEqual([false, true]);
+
+    fireEvent.click(boxes[0]);
+    fireEvent.click(screen.getByRole("button", { name: /save/i }));
+
+    await waitFor(() =>
+      expect(onEdit).toHaveBeenCalledWith(
+        7,
+        expect.objectContaining({ content: "- [x] buy milk\n- [x] call bank" }),
+      ),
+    );
+  });
 });

@@ -160,3 +160,40 @@
   background-color: var(--color-border);
   margin: 0 var(--space-1);
 }
+
+.tiptap-editor-wrapper .ProseMirror ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0.25em;
+}
+
+.tiptap-editor-wrapper .ProseMirror ul[data-type="taskList"] ul[data-type="taskList"] {
+  padding-left: 1.5em;
+  margin-bottom: 0;
+}
+
+.tiptap-editor-wrapper .ProseMirror li[data-type="taskItem"] {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5em;
+}
+
+.tiptap-editor-wrapper .ProseMirror li[data-type="taskItem"] > label {
+  flex-shrink: 0;
+  margin-top: 0.3em;
+  user-select: none;
+}
+
+.tiptap-editor-wrapper .ProseMirror li[data-type="taskItem"] > label input {
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+.tiptap-editor-wrapper .ProseMirror li[data-type="taskItem"] > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.tiptap-editor-wrapper .ProseMirror li[data-type="taskItem"][data-checked="true"] > div {
+  color: var(--color-text-secondary);
+  text-decoration: line-through;
+}

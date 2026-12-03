@@ -6,6 +6,7 @@ import { useEditor, EditorContent, Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
+import { TaskList, TaskItem } from "@tiptap/extension-list";
 import { Markdown } from "tiptap-markdown";
 import { Note, NoteType } from "../../types";
 import { detectNote } from "../../utils/noteDetection";
@@ -16,6 +17,13 @@ import "./notes.css";
 import "./tiptap.css";
 import { submitShortcutHint, useSubmitShortcut } from "../../hooks/useSubmitShortcut";
 import { useBackClose } from "../../hooks/useBackClose";
+
+// tiptap-markdown only marks bullet/ordered lists tight, so checklists would save with blank lines between items.
+const TightTaskList = TaskList.extend({
+  addAttributes() {
+    return { ...this.parent?.(), tight: { default: true, rendered: false } };
+  },
+});
 
 // tiptap-markdown doesn't ship type declarations for its storage
 function getMarkdown(editor: Editor): string {
@@ -74,6 +82,8 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
     immediatelyRender: false,
     extensions: [
       StarterKit,
+      TightTaskList,
+      TaskItem.configure({ nested: true }),
       Link.configure({
         openOnClick: false,
         HTMLAttributes: { class: "tiptap-link" },

@@ -10,6 +10,7 @@ import {
   IconH3,
   IconList,
   IconListNumbers,
+  IconListCheck,
   IconBlockquote,
   IconTerminal,
   IconLink,
@@ -110,6 +111,14 @@ export function EditorToolbar({ editor }: { editor: Editor | null }) {
         title="Ordered list"
       >
         <IconListNumbers size={14} stroke={1.8} />
+      </button>
+      <button
+        type="button"
+        onClick={() => editor.chain().focus().toggleTaskList().run()}
+        className={editor.isActive("taskList") ? "is-active" : ""}
+        title="Checklist"
+      >
+        <IconListCheck size={14} stroke={1.8} />
       </button>
       <button
         type="button"
