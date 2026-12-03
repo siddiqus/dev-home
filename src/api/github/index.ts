@@ -46,6 +46,17 @@ export { approvePr } from "./approve";
 export { getOrgTeams, requestReviewers } from "./reviewers";
 export type { MergeMethod, MergeOptions } from "./merge";
 
+/**
+ * PRs per page for the searches that carry full PR detail (own open PRs, their
+ * comments, and the review plate). Each node drags in checks, reviews, threads
+ * and comments, and a bigger page runs past GitHub's ~10s gateway timeout
+ * (502/504). The browser never sees that status — the gateway's error response
+ * carries no CORS headers, so fetch rejects with a bare "Failed to fetch" — so
+ * the only symptom is an unexplained failure once you have enough open PRs.
+ * Keep every full-detail search on this one number.
+ */
+export const PR_SEARCH_PAGE_SIZE = 10;
+
 /** Search query for the configured user's open PRs (shared by getPrs and mentions). */
 function myOpenPrsQuery(username: string): string {
   return `author:${username} type:pr state:open updated:>=${monthsAgo()}`;
@@ -70,9 +81,14 @@ async function searchAllPages(
   return nodes;
 }
 
-/** Every page of the user's open PRs, 100 (GitHub's max) at a time. */
+/** Every page of the user's open PRs, PR_SEARCH_PAGE_SIZE at a time. */
 function searchMyOpenPrs(query: string, signal?: AbortSignal): Promise<any[]> {
-  return searchAllPages(query, myOpenPrsQuery(requireSettings().githubUsername), 100, signal);
+  return searchAllPages(
+    query,
+    myOpenPrsQuery(requireSettings().githubUsername),
+    PR_SEARCH_PAGE_SIZE,
+    signal,
+  );
 }
 
 /**
@@ -117,10 +133,8 @@ export async function getReviews(
 
   // Three requests in parallel, not one aliased query: GitHub resolves aliased
   // searches sequentially, so the single request cost the sum of all three.
-  // Pages of 10: each PR carries checks, reviews and threads, and 25+ in one
-  // page runs past GitHub's ~10s gateway timeout (502/504).
   const search = async (query: string) =>
-    (await searchAllPages(REVIEW_SEARCH_QUERY, query, 10, signal)).filter(
+    (await searchAllPages(REVIEW_SEARCH_QUERY, query, PR_SEARCH_PAGE_SIZE, signal)).filter(
       (n: any) => n && n.number,
     );
   const [requested, reviewedBy, commented] = await Promise.all([

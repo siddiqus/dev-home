@@ -242,7 +242,7 @@ describe("getGithubMentions own-PR comments", () => {
     expect(mentions.map((m) => m.id).sort((a, b) => a - b)).toEqual([1, 11]);
   });
 
-  it("pages the user's open PRs past the first 100", async () => {
+  it("pages the user's open PRs past the first page", async () => {
     const pr = (number: number, commentId: number) => ({
       number,
       title: `PR ${number}`,

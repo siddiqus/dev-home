@@ -14,6 +14,7 @@ import {
   getPrs,
   getReviewedSince,
   getReviews,
+  PR_SEARCH_PAGE_SIZE,
   setReviewThreadResolved,
 } from "./index";
 
@@ -110,7 +111,7 @@ describe("getOrgPrs", () => {
 });
 
 describe("getPrs", () => {
-  it("pages past the first 100 open PRs", async () => {
+  it("pages past the first page of open PRs, PR_SEARCH_PAGE_SIZE at a time", async () => {
     adapter.mockImplementation(async (config: any) => {
       if (!String(config.url).endsWith("/graphql")) throw notFound(config);
       const { after } = JSON.parse(config.data).variables;
@@ -125,9 +126,15 @@ describe("getPrs", () => {
     const { prs } = await getPrs();
     expect(prs).toHaveLength(101);
     expect(graphqlBodies().map((b) => [b.variables.first, b.variables.after])).toEqual([
-      [100, null],
-      [100, "c1"],
+      [PR_SEARCH_PAGE_SIZE, null],
+      [PR_SEARCH_PAGE_SIZE, "c1"],
     ]);
+  });
+
+  // A page big enough to run past GitHub's ~10s gateway timeout is the bug this
+  // guards: the failure surfaces as a bare "Failed to fetch", not a 504.
+  it("asks for a page small enough to stay inside GitHub's gateway timeout", () => {
+    expect(PR_SEARCH_PAGE_SIZE).toBeLessThanOrEqual(10);
   });
 });
 
