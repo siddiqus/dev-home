@@ -1,5 +1,10 @@
 import "@testing-library/jest-dom/vitest";
 import { afterAll } from "vitest";
+import { retryPolicy } from "../api/http/client";
+
+// Transient failures are retried after a pause (see retryPolicy). Tests that
+// exercise failure paths shouldn't sit in that timer — retry, but immediately.
+retryPolicy.delayMs = 0;
 
 // react-bootstrap's Fade (Modal, Toast, …) arms a fallback setTimeout via
 // dom-helpers/transitionEnd that fires ~5ms later and dispatches on `document`.

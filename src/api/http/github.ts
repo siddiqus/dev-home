@@ -32,6 +32,9 @@ export async function githubGraphql<T = any>(
     data: { query, variables },
     headers: { Authorization: `Bearer ${githubToken}` },
     signal: opts.signal,
+    // GraphQL reads go over POST but are safe to repeat, and they're the calls
+    // that time out; mutations (merge, approve, resolve thread) are not.
+    retry: !/^\s*mutation\b/.test(query),
   });
 
   // allowPartial: batched lookups where one bad item (a deleted repo) mustn't

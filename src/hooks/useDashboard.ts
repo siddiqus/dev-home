@@ -8,6 +8,7 @@ import {
   loadSettings,
   SETTINGS_EVENT,
 } from "../services/config";
+import { describeApiError } from "../api/http/errors";
 import { ticketKeyOf } from "../utils/tickets";
 import { DataSource, isRemoteSource } from "../config/tabData";
 import { prNoteKey } from "../utils/prNotes";
@@ -16,6 +17,12 @@ import { readCached, writeCached } from "../lib/ttlCache";
 const POLLING_INTERVAL_MS = 10 * 60 * 1000; // 10 minutes
 const CACHE_KEY = "dev-home-dashboard-cache";
 const CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
+
+/** A source that failed, with the line shown for it in the error banner. */
+export interface SourceFailure {
+  source: DataSource;
+  message: string;
+}
 
 interface DashboardData {
   /** Issues assigned to the user (fetchAssignedIssues only). */
@@ -101,7 +108,10 @@ interface UseDashboardReturn {
   githubMentionsLoading: boolean;
   openPRsLoading: boolean;
   reviewRequestsLoading: boolean;
+  /** Every failure as one line, joined with "; " (views parse this by prefix). */
   error: string | null;
+  /** The same failures, per source, so the banner can retry just those. */
+  failedSources: readonly SourceFailure[];
   ensure: (sources: DataSource[], opts?: { force?: boolean }) => void;
   refresh: (sources?: DataSource[]) => void;
   /** Swap one refetched PR into the PR lists (see refreshPR); nothing else reloads. */
@@ -142,6 +152,9 @@ export function useDashboard(active: boolean): UseDashboardReturn {
   const [openPRsLoading, setOpenPRsLoading] = useState<boolean>(false);
   const [reviewRequestsLoading, setReviewRequestsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  // The same failures as `error`, kept apart so the banner can retry just the
+  // sources that failed instead of everything loaded.
+  const [failedSources, setFailedSources] = useState<readonly SourceFailure[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);
   const [pollKey, setPollKey] = useState(0);
 
@@ -182,8 +195,9 @@ export function useDashboard(active: boolean): UseDashboardReturn {
   }, []);
 
   const publishError = useCallback(() => {
-    const msgs = [...errorsRef.current.values()];
-    setError(msgs.length > 0 ? msgs.join("; ") : null);
+    const entries = [...errorsRef.current.entries()];
+    setError(entries.length > 0 ? entries.map(([, msg]) => msg).join("; ") : null);
+    setFailedSources(entries.map(([source, message]) => ({ source, message })));
   }, []);
 
   const setSourceError = useCallback(
@@ -510,6 +524,7 @@ export function useDashboard(active: boolean): UseDashboardReturn {
       setFetchedAt(new Map());
       enrichingRef.current.clear();
       errorsRef.current.clear();
+      setFailedSources([]);
       notificationMentionsRef.current = null;
       dataRef.current = { ...EMPTY_DATA };
       try {
@@ -604,6 +619,7 @@ export function useDashboard(active: boolean): UseDashboardReturn {
     openPRsLoading,
     reviewRequestsLoading,
     error,
+    failedSources,
     ensure,
     refresh,
     patchPR,
@@ -612,10 +628,11 @@ export function useDashboard(active: boolean): UseDashboardReturn {
   };
 }
 
+/**
+ * The banner line for a failed source. describeApiError turns the cases we can
+ * recognize into plain words; anything else keeps its own message.
+ */
 function errMsg(err: unknown): string {
-  if (err && typeof err === "object" && "message" in err) {
-    const m = (err as { message?: unknown }).message;
-    if (typeof m === "string" && m) return m;
-  }
+  if (err && typeof err === "object") return describeApiError(err);
   return String(err);
 }

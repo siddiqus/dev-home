@@ -6,6 +6,8 @@ export interface RequestConfig {
   signal?: AbortSignal;
   /** Statuses that resolve instead of reject. Default: 2xx. */
   validateStatus?: (status: number) => boolean;
+  /** Retry a transient failure? Default: GETs yes, POSTs no (see retryPolicy). */
+  retry?: boolean;
 }
 
 export interface HttpResponse<T = any> {
@@ -21,14 +23,58 @@ export interface HttpClient {
 }
 
 /**
+ * Failures worth one more try: a flaky connection (status 0, which also covers
+ * CORS-blocked gateway errors) and the upstream being briefly unwell. A 429 or
+ * rate-limited 403 is deliberately absent — retrying those digs the hole
+ * deeper; the caller is told to wait instead (see describeApiError).
+ */
+const RETRYABLE_STATUSES = new Set([0, 502, 503, 504]);
+
+/**
+ * One extra attempt, after a short pause. Tuned for the common case on a phone:
+ * a single dropped request on mobile data, which succeeds immediately after.
+ * Tests set `delayMs` to 0 so failure paths don't sit in a timer.
+ */
+export const retryPolicy = { attempts: 2, delayMs: 600 };
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
  * Minimal fetch wrapper. Absolute URLs bypass `baseURL`; null/undefined params
  * are dropped; JSON bodies are parsed (text otherwise). Every failure, HTTP or
- * network, rejects with an ApiError via toApiError.
+ * network, rejects with an ApiError via toApiError. Transient failures are
+ * retried per retryPolicy; see `retry` on RequestConfig.
  */
 export async function request<T = any>(
   method: string,
   url: string,
-  { params, headers, signal, validateStatus, data }: RequestConfig & { data?: unknown } = {},
+  config: RequestConfig & { data?: unknown } = {},
+): Promise<HttpResponse<T>> {
+  // POSTs are not retried by default: most are writes, and a merge or an
+  // approval replayed after a response we never saw is not idempotent.
+  const mayRetry = config.retry ?? method.toLowerCase() === "get";
+
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await attemptRequest<T>(method, url, config);
+    } catch (err) {
+      const apiError = toApiError(err);
+      const lastAttempt = attempt >= retryPolicy.attempts;
+      // An aborted request rejects like a network failure; a new tab or a
+      // refresh superseded it, so there is nothing to retry.
+      if (!mayRetry || lastAttempt || config.signal?.aborted) throw apiError;
+      if (!RETRYABLE_STATUSES.has(apiError.status)) throw apiError;
+      await sleep(retryPolicy.delayMs);
+      if (config.signal?.aborted) throw apiError;
+    }
+  }
+}
+
+/** One round trip. Throws the raw failure; `request` normalizes and retries. */
+async function attemptRequest<T>(
+  method: string,
+  url: string,
+  { params, headers, signal, validateStatus, data }: RequestConfig & { data?: unknown },
 ): Promise<HttpResponse<T>> {
   const query = new URLSearchParams();
   for (const [k, v] of Object.entries(params ?? {})) {
@@ -66,7 +112,7 @@ export async function request<T = any>(
   const ok = validateStatus ? validateStatus(status) : status >= 200 && status < 300;
   if (!ok) {
     throw toApiError({
-      response: { status, data: body },
+      response: { status, data: body, headers: resHeaders },
       message: `Request failed with status code ${status}`,
     });
   }

@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } from "react";
 import Container from "react-bootstrap/Container";
 import Navbar from "react-bootstrap/Navbar";
-import Alert from "react-bootstrap/Alert";
 import Spinner from "react-bootstrap/Spinner";
 import {
   IconCode,
@@ -37,6 +36,7 @@ import { useRecentTeams } from "./hooks/useRecentTeams";
 import { readTeamNames } from "./services/teamsStore";
 import { RecentTeamsNav } from "./views/teams/RecentTeamsNav";
 import { AppProviders } from "./context/AppProviders";
+import { SourceErrorAlert } from "./components/SourceErrorAlert";
 import { reviewRequestSource } from "./context/MergeContext";
 import { SummaryView } from "./views/summary/SummaryView";
 import { JiraTasks } from "./components/JiraTasks";
@@ -227,6 +227,7 @@ export default function App() {
     openPRsLoading,
     reviewRequestsLoading,
     error,
+    failedSources,
     ensure,
     refresh,
     patchPR,
@@ -731,19 +732,8 @@ export default function App() {
 
           {/* Main content panel */}
           <main className="main-content" ref={setMainEl}>
-            {/* Error alert */}
-            {error && (
-              <Alert variant="danger" className="small" dismissible>
-                <Alert.Heading className="h6 mb-1" style={{ fontSize: "0.8125rem" }}>
-                  Some data failed to load
-                </Alert.Heading>
-                <ul className="mb-0 ps-3">
-                  {error.split("; ").map((msg, i) => (
-                    <li key={i}>{msg}</li>
-                  ))}
-                </ul>
-              </Alert>
-            )}
+            {/* Error alert, with a retry for just the sources that failed */}
+            <SourceErrorAlert failures={failedSources} onRetry={refresh} />
 
             {/* Show settings or dashboard. Per-view boundary isolates a view crash
                 to the content area (sidebar stays usable) and resets on tab switch. */}

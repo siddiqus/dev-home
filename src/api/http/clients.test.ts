@@ -160,6 +160,91 @@ describe("GitHub clients", () => {
   });
 });
 
+describe("transient-failure retry", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    saveSettings({
+      jiraBaseUrl: "https://example.atlassian.net",
+      jiraEmail: "user@example.com",
+      jiraApiToken: "jira-token",
+      githubToken: "gh-test-token",
+      githubUsername: "testuser",
+      githubOrg: "test-org",
+      hiddenTabs: [],
+    });
+  });
+
+  /** An adapter that fails `failures` times, then succeeds. */
+  function flaky(failures: number, failure: unknown) {
+    let calls = 0;
+    return vi.fn(async (config: any) => {
+      if (calls++ < failures) throw failure;
+      return { data: { ok: true }, status: 200, statusText: "OK", headers: {}, config };
+    });
+  }
+
+  it("retries a GET once after a network failure and returns the second answer", async () => {
+    httpMock.adapter = flaky(1, new TypeError("Failed to fetch"));
+    await expect(githubRest().get("/user")).resolves.toMatchObject({ data: { ok: true } });
+    expect(httpMock.adapter).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries a GET once after a gateway error", async () => {
+    httpMock.adapter = flaky(1, {
+      response: { status: 504, data: "" },
+      message: "Request failed with status code 504",
+    });
+    await expect(githubRest().get("/user")).resolves.toMatchObject({ data: { ok: true } });
+    expect(httpMock.adapter).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives up after one retry, rejecting with the ApiError", async () => {
+    httpMock.adapter = flaky(5, new TypeError("Failed to fetch"));
+    await expect(githubRest().get("/user")).rejects.toMatchObject({ status: 0 });
+    expect(httpMock.adapter).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not retry a failure that won't fix itself", async () => {
+    httpMock.adapter = flaky(5, {
+      response: { status: 404, data: { message: "Not Found" } },
+      message: "Request failed with status code 404",
+    });
+    await expect(githubRest().get("/repos/o/r")).rejects.toMatchObject({ status: 404 });
+    expect(httpMock.adapter).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not retry a rate limit — waiting is the only cure", async () => {
+    httpMock.adapter = flaky(5, {
+      response: { status: 403, data: { message: "API rate limit exceeded for user" } },
+      message: "Request failed with status code 403",
+    });
+    await expect(githubRest().get("/user")).rejects.toMatchObject({ status: 403 });
+    expect(httpMock.adapter).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries a GraphQL query but never a mutation", async () => {
+    httpMock.adapter = flaky(1, new TypeError("Failed to fetch"));
+    await expect(githubGraphql("query{viewer{login}}")).resolves.toBeUndefined();
+    expect(httpMock.adapter).toHaveBeenCalledTimes(2);
+
+    httpMock.adapter = flaky(1, new TypeError("Failed to fetch"));
+    await expect(githubGraphql("mutation{addComment{id}}")).rejects.toMatchObject({ status: 0 });
+    expect(httpMock.adapter).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't retry once the caller has aborted", async () => {
+    const controller = new AbortController();
+    httpMock.adapter = vi.fn(async () => {
+      controller.abort();
+      throw new DOMException("The operation was aborted.", "AbortError");
+    });
+    await expect(githubRest().get("/user", { signal: controller.signal })).rejects.toMatchObject({
+      status: 0,
+    });
+    expect(httpMock.adapter).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("Jira clients", () => {
   beforeEach(() => {
     localStorage.clear();

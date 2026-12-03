@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { ApiError, toApiError } from "./errors";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { ApiError, describeApiError, toApiError } from "./errors";
 
 describe("ApiError", () => {
   it("constructs with message and status", () => {
@@ -69,5 +69,65 @@ describe("toApiError", () => {
     const result = toApiError(null);
     expect(result.status).toBe(0);
     expect(result.message).toBe("Request failed");
+  });
+
+  it("reads the rate-limit reset from x-ratelimit-reset (epoch seconds)", () => {
+    const at = Math.floor(Date.now() / 1000) + 300;
+    const result = toApiError({
+      message: "limited",
+      response: { status: 403, data: {}, headers: { "X-RateLimit-Reset": String(at) } },
+    });
+    expect(result.resetAt).toBe(at * 1000);
+  });
+
+  it("reads the rate-limit reset from retry-after (seconds from now)", () => {
+    const result = toApiError({
+      message: "limited",
+      response: { status: 429, data: {}, headers: { "retry-after": "60" } },
+    });
+    expect(result.resetAt).toBeGreaterThan(Date.now() + 55_000);
+    expect(result.resetAt).toBeLessThanOrEqual(Date.now() + 60_000);
+  });
+});
+
+describe("describeApiError", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("explains a network failure instead of echoing 'Failed to fetch'", () => {
+    expect(describeApiError(new ApiError(0, "Failed to fetch"))).toBe(
+      "couldn't reach the server — check your connection, then retry",
+    );
+  });
+
+  it("names a rate limit and when to come back", () => {
+    const resetAt = Date.now() + 4 * 60 * 1000;
+    const err = new ApiError(403, "API rate limit exceeded for user testuser", resetAt);
+    expect(describeApiError(err)).toBe("API rate limit reached — retry in 4 min");
+  });
+
+  it("names a rate limit without a time when the response didn't say", () => {
+    const err = new ApiError(429, "You have exceeded a secondary rate limit");
+    expect(describeApiError(err)).toBe("API rate limit reached — retry in a few minutes");
+  });
+
+  it("treats a plain 403 as a permission problem, not a rate limit", () => {
+    const err = new ApiError(403, "Resource not accessible by personal access token");
+    expect(describeApiError(err)).toBe("Resource not accessible by personal access token");
+  });
+
+  it("points a 401 at Settings", () => {
+    expect(describeApiError(new ApiError(401, "Bad credentials"))).toBe(
+      "Bad credentials — check your tokens in Settings",
+    );
+  });
+
+  it("says the service is unwell for a 5xx", () => {
+    expect(describeApiError(new ApiError(504, "Request failed with status code 504"))).toBe(
+      "the service is down or overloaded (HTTP 504) — retry shortly",
+    );
+  });
+
+  it("passes through a message it can't improve on", () => {
+    expect(describeApiError(new ApiError(400, "jql is required"))).toBe("jql is required");
   });
 });
