@@ -60,52 +60,6 @@ const PR_STATUS_FIELDS = `mergeable
     }
   }`;
 
-/**
- * One review-plate search (review requested, reviewed by, or commented on).
- * getReviews runs the three as parallel requests rather than aliases of one
- * query: GitHub resolves aliased searches one after another, so a single
- * request costs the sum of the three instead of the slowest. Reviews carry
- * submittedAt + author so deriveViewerReview can find the viewer's latest one;
- * comment authors complete the participants list (deriveParticipants).
- * Comment totals, times and authors (with __typename, which catches app bots)
- * feed the comment chips (deriveCommentData); threads take only that, a few
- * comments each and no isResolved, to keep this search light (review PRs show
- * no thread state).
- */
-export const REVIEW_SEARCH_QUERY = `
-  query ReviewPRs($query: String!, $first: Int!, $after: String) {
-    search(query: $query, type: ISSUE, first: $first, after: $after) {
-      pageInfo { hasNextPage endCursor }
-      nodes {
-        ... on PullRequest {
-          ${PR_BASE_FIELDS}
-          ${PR_STATUS_FIELDS}
-          reviews(last: 20) {
-            nodes {
-              state
-              submittedAt
-              author { login }
-            }
-          }
-          comments(last: 20) {
-            totalCount
-            nodes { createdAt author { __typename login } }
-          }
-          reviewThreads(last: 30) {
-            totalCount
-            nodes {
-              comments(last: 2) {
-                totalCount
-                nodes { createdAt author { __typename login } }
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-`;
-
 /** Reviews, comments, threads and requested reviewers on my own open PRs. */
 const MY_PR_ACTIVITY_FIELDS = `reviews(last: 20) {
     nodes {
@@ -144,21 +98,25 @@ const MY_PR_ACTIVITY_FIELDS = `reviews(last: 20) {
   }`;
 
 /**
- * Query for the user's own open PRs. Comment/thread selections are limited to
- * what mapGraphQLPr reads (timestamps + authors for "your turn" and the comment
- * chips, __typename to drop app bots, totalCounts for the chips' totals,
- * isResolved for the unresolved count); comment bodies are fetched separately by OWN_PR_COMMENTS_QUERY for
- * the Mentions view, keeping this list query light.
+ * One page of a PR search carrying only what changes when a PR does: the
+ * fingerprint prDetails.ts compares against its cache to decide which PRs need
+ * PR_DETAILS_QUERY. A page of 100 stays cheap because nothing here drags in
+ * checks, reviews or threads. The rollup `state` is there because a check
+ * finishing doesn't bump `updatedAt`; `mergeable` likewise.
  */
-export const SEARCH_MY_PRS_QUERY = `
-  query SearchMyPRs($query: String!, $first: Int!, $after: String) {
+export const PR_LIGHT_SEARCH_QUERY = `
+  query PRFingerprints($query: String!, $first: Int!, $after: String) {
     search(query: $query, type: ISSUE, first: $first, after: $after) {
       pageInfo { hasNextPage endCursor }
       nodes {
         ... on PullRequest {
-          ${PR_BASE_FIELDS}
-          ${PR_STATUS_FIELDS}
-          ${MY_PR_ACTIVITY_FIELDS}
+          id
+          updatedAt
+          headRefOid
+          mergeable
+          reviewDecision
+          mergeQueueEntry { id }
+          commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
         }
       }
     }
@@ -166,8 +124,29 @@ export const SEARCH_MY_PRS_QUERY = `
 `;
 
 /**
- * One PR with everything the open-PR lists select (my-PR activity fields are a
- * superset of the review search's), so a refreshed PR can replace its list entry.
+ * Full open-PR detail by node id, for the my-PRs and review-plate lists. Comment
+ * and thread selections are limited to what mapGraphQLPr reads (timestamps +
+ * authors for "your turn" and the comment chips, __typename to drop app bots,
+ * totalCounts for the chips' totals, isResolved for the unresolved count);
+ * comment bodies are fetched separately by OWN_PR_COMMENTS_BY_ID_QUERY for the
+ * Mentions view. Review PRs take the same selection (see toReviewNode).
+ */
+export const PR_DETAILS_QUERY = `
+  query PRDetails($ids: [ID!]!) {
+    nodes(ids: $ids) {
+      ... on PullRequest {
+        id
+        ${PR_BASE_FIELDS}
+        ${PR_STATUS_FIELDS}
+        ${MY_PR_ACTIVITY_FIELDS}
+      }
+    }
+  }
+`;
+
+/**
+ * One PR with everything the open-PR lists select (PR_DETAILS_QUERY's selection),
+ * so a refreshed PR can replace its list entry.
  * mergedAt/mergedBy let a PR merged since the list loaded read as merged.
  */
 export const PR_REFRESH_QUERY = `
@@ -185,40 +164,38 @@ export const PR_REFRESH_QUERY = `
 `;
 
 /**
- * Recent comments (issue + review-thread) on the user's own open PRs, with
- * bodies, for merging into GitHub mentions (see extractOwnPRComments).
+ * Recent comments (issue + review-thread) on the user's own open PRs, by node
+ * id, with bodies, for merging into GitHub mentions (see extractOwnPRComments).
  */
-export const OWN_PR_COMMENTS_QUERY = `
-  query OwnPRComments($query: String!, $first: Int!, $after: String) {
-    search(query: $query, type: ISSUE, first: $first, after: $after) {
-      pageInfo { hasNextPage endCursor }
-      nodes {
-        ... on PullRequest {
-          number
-          title
-          state
-          repository { nameWithOwner }
-          comments(last: 50) {
-            nodes {
-              databaseId
-              url
-              body
-              createdAt
-              updatedAt
-              author { login avatarUrl }
-            }
+export const OWN_PR_COMMENTS_BY_ID_QUERY = `
+  query OwnPRComments($ids: [ID!]!) {
+    nodes(ids: $ids) {
+      ... on PullRequest {
+        id
+        number
+        title
+        state
+        repository { nameWithOwner }
+        comments(last: 50) {
+          nodes {
+            databaseId
+            url
+            body
+            createdAt
+            updatedAt
+            author { login avatarUrl }
           }
-          reviewThreads(last: 50) {
-            nodes {
-              comments(last: 10) {
-                nodes {
-                  databaseId
-                  url
-                  body
-                  createdAt
-                  updatedAt
-                  author { login avatarUrl }
-                }
+        }
+        reviewThreads(last: 50) {
+          nodes {
+            comments(last: 10) {
+              nodes {
+                databaseId
+                url
+                body
+                createdAt
+                updatedAt
+                author { login avatarUrl }
               }
             }
           }

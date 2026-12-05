@@ -370,7 +370,7 @@ async function fetchNotificationComment(notification: any, github: HttpClient): 
 export async function fetchCommentsInBatches(
   notifications: any[],
   github: HttpClient,
-  batchSize: number = 10,
+  batchSize: number = 25,
 ): Promise<any[]> {
   const results: any[] = [];
   const toFetch: any[] = [];

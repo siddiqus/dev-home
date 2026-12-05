@@ -346,7 +346,7 @@ describe("mapGraphQLPr comment counts", () => {
   });
 
   it("keeps review-plate signals unchanged by their light threads", () => {
-    // REVIEW_SEARCH_QUERY threads carry no isResolved, and review PRs map without a viewer.
+    // Review PR threads are trimmed to carry no isResolved (toReviewNode), and review PRs map without a viewer.
     const node = {
       author: { login: "alice" },
       comments: conn([c("alice", "2026-10-01T00:00:00Z")], 1),

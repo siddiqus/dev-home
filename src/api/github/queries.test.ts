@@ -3,11 +3,12 @@ import {
   buildSubjectStatesQuery,
   COMMENT_HTML_QUERY,
   PR_BODY_QUERY,
+  OWN_PR_COMMENTS_BY_ID_QUERY,
   PR_COMMENTS_QUERY,
   PR_REFRESH_QUERY,
-  REVIEW_SEARCH_QUERY,
+  PR_DETAILS_QUERY,
+  PR_LIGHT_SEARCH_QUERY,
   SEARCH_MERGED_PRS_QUERY,
-  SEARCH_MY_PRS_QUERY,
   SEARCH_ORG_PRS_QUERY,
   SINGLE_PR_QUERY,
 } from "./queries";
@@ -16,8 +17,7 @@ describe("open-PR queries", () => {
   // mapGraphQLPr derives has_conflict from `mergeable`; a query that omits it
   // silently hides the "Merge conflict" chip on that page.
   it.each([
-    ["REVIEW_SEARCH_QUERY", REVIEW_SEARCH_QUERY],
-    ["SEARCH_MY_PRS_QUERY", SEARCH_MY_PRS_QUERY],
+    ["PR_DETAILS_QUERY", PR_DETAILS_QUERY],
     ["SEARCH_ORG_PRS_QUERY", SEARCH_ORG_PRS_QUERY],
     ["SINGLE_PR_QUERY", SINGLE_PR_QUERY],
     ["PR_REFRESH_QUERY", PR_REFRESH_QUERY],
@@ -29,8 +29,7 @@ describe("open-PR queries", () => {
 describe("mergeStateStatus is not fetched", () => {
   // GitHub computes it per PR on read (~2s per search) and nothing renders it.
   it.each([
-    ["REVIEW_SEARCH_QUERY", REVIEW_SEARCH_QUERY],
-    ["SEARCH_MY_PRS_QUERY", SEARCH_MY_PRS_QUERY],
+    ["PR_DETAILS_QUERY", PR_DETAILS_QUERY],
     ["SEARCH_ORG_PRS_QUERY", SEARCH_ORG_PRS_QUERY],
     ["SINGLE_PR_QUERY", SINGLE_PR_QUERY],
     ["PR_REFRESH_QUERY", PR_REFRESH_QUERY],
@@ -44,21 +43,21 @@ describe("refreshed PR matches its list entry", () => {
   // refresh doesn't would drop a chip or reviewer from the card.
   const selection = (query: string) =>
     query.slice(query.indexOf("{", query.indexOf("PullRequest")) + 1).replace(/\s+/g, " ");
-  it.each([
-    ["SEARCH_MY_PRS_QUERY", SEARCH_MY_PRS_QUERY],
-    ["REVIEW_SEARCH_QUERY", REVIEW_SEARCH_QUERY],
-  ])("selects every field %s does", (_name, list) => {
-    const fields = new Set(selection(list).match(/\b[a-zA-Z_]+\b/g));
-    const refresh = new Set(selection(PR_REFRESH_QUERY).match(/\b[a-zA-Z_]+\b/g));
-    expect([...fields].filter((f) => !refresh.has(f))).toEqual([]);
-  });
+  it.each([["PR_DETAILS_QUERY", PR_DETAILS_QUERY]])(
+    "selects every field %s does",
+    (_name, list) => {
+      const fields = new Set(selection(list).match(/\b[a-zA-Z_]+\b/g));
+      const refresh = new Set(selection(PR_REFRESH_QUERY).match(/\b[a-zA-Z_]+\b/g));
+      // `id` is only what lookups by node id key their results on.
+      expect([...fields].filter((f) => f !== "id" && !refresh.has(f))).toEqual([]);
+    },
+  );
 });
 
 describe("PR body is lazy", () => {
   // Lists never render the description; it's fetched when a modal opens.
   it.each([
-    ["REVIEW_SEARCH_QUERY", REVIEW_SEARCH_QUERY],
-    ["SEARCH_MY_PRS_QUERY", SEARCH_MY_PRS_QUERY],
+    ["PR_DETAILS_QUERY", PR_DETAILS_QUERY],
     ["SEARCH_ORG_PRS_QUERY", SEARCH_ORG_PRS_QUERY],
     ["SEARCH_MERGED_PRS_QUERY", SEARCH_MERGED_PRS_QUERY],
     ["PR_REFRESH_QUERY", PR_REFRESH_QUERY],
@@ -114,32 +113,64 @@ describe("comment counts", () => {
 
   // mapGraphQLPr totals totalCounts and reads createdAt + author for unread counts;
   // __typename catches app bots (no "[bot]" suffix in GraphQL logins).
-  it.each([
-    ["REVIEW_SEARCH_QUERY", REVIEW_SEARCH_QUERY],
-    ["SEARCH_MY_PRS_QUERY", SEARCH_MY_PRS_QUERY],
-  ])("%s selects totals, times and authors of comments and thread comments", (_name, query) => {
-    for (const field of ["comments", "reviewThreads"]) {
-      const sel = block(query, field);
-      expect(sel).toMatch(/\btotalCount\b/);
-      expect(sel).toMatch(/\bcreatedAt\b/);
-      expect(sel).toMatch(/author \{ __typename login \}/);
-    }
-  });
+  it.each([["PR_DETAILS_QUERY", PR_DETAILS_QUERY]])(
+    "%s selects totals, times and authors of comments and thread comments",
+    (_name, query) => {
+      for (const field of ["comments", "reviewThreads"]) {
+        const sel = block(query, field);
+        expect(sel).toMatch(/\btotalCount\b/);
+        expect(sel).toMatch(/\bcreatedAt\b/);
+        expect(sel).toMatch(/author \{ __typename login \}/);
+      }
+    },
+  );
 
   // A thread count above the fetched threads flags counts as incomplete.
+  it.each([["PR_DETAILS_QUERY", PR_DETAILS_QUERY]])(
+    "%s selects the total thread count",
+    (_name, query) => {
+      expect(query).toMatch(/reviewThreads\(last: \d+\) \{\s*totalCount\b/);
+    },
+  );
+});
+
+describe("PR fingerprint search", () => {
+  // prDetails.ts reuses a cached PR only while these are unchanged; a field missing
+  // here would let a stale card live on, and an extra one defeats the light search.
+  it("selects exactly the fingerprint fields", () => {
+    const selection = PR_LIGHT_SEARCH_QUERY.slice(
+      PR_LIGHT_SEARCH_QUERY.indexOf("... on PullRequest"),
+    );
+    for (const field of [
+      "id",
+      "updatedAt",
+      "headRefOid",
+      "mergeable",
+      "reviewDecision",
+      "mergeQueueEntry",
+      "statusCheckRollup { state }",
+    ]) {
+      expect(selection).toContain(field);
+    }
+    expect(selection).not.toMatch(/\b(contexts|reviews|reviewThreads|comments|labels)\b/);
+    expect(PR_LIGHT_SEARCH_QUERY).toMatch(/search\(query: \$query, type: ISSUE/);
+  });
+});
+
+describe("lookups by node id", () => {
   it.each([
-    ["REVIEW_SEARCH_QUERY", REVIEW_SEARCH_QUERY],
-    ["SEARCH_MY_PRS_QUERY", SEARCH_MY_PRS_QUERY],
-  ])("%s selects the total thread count", (_name, query) => {
-    expect(query).toMatch(/reviewThreads\(last: \d+\) \{\s*totalCount\b/);
+    ["PR_DETAILS_QUERY", PR_DETAILS_QUERY],
+    ["OWN_PR_COMMENTS_BY_ID_QUERY", OWN_PR_COMMENTS_BY_ID_QUERY],
+  ])("%s keys each PR by id", (_name, query) => {
+    expect(query).toMatch(/nodes\(ids: \$ids\)/);
+    expect(query).toMatch(/\.\.\. on PullRequest \{\s*id\b/);
   });
 
-  it("keeps the review search's threads light", () => {
-    // The review plates are latency-sensitive; they need no thread state.
-    const threads = block(REVIEW_SEARCH_QUERY, "reviewThreads");
-    expect(threads).not.toMatch(/\bisResolved\b/);
-    expect(threads).toMatch(/reviewThreads\(last: 30\)/);
-    expect(threads).toMatch(/comments\(last: 2\)/);
+  // extractOwnPRComments reads these off each node.
+  it("OWN_PR_COMMENTS_BY_ID_QUERY selects what extractOwnPRComments reads", () => {
+    for (const field of ["number", "title", "state", "repository { nameWithOwner }", "body"]) {
+      expect(OWN_PR_COMMENTS_BY_ID_QUERY).toContain(field);
+    }
   });
 });
 

@@ -21,18 +21,16 @@ import {
   saveMentionsCache,
 } from "./notifications";
 import { mapPrComments, threadStatus } from "./prComments";
+import { getOwnPrCommentNodes, getPrNodes, lightSearch } from "./prDetails";
 import {
   ORG_MEMBERS_QUERY,
   COMMENT_HTML_QUERY,
-  OWN_PR_COMMENTS_QUERY,
   PR_BODY_QUERY,
   PR_COMMENTS_QUERY,
   PR_REFRESH_QUERY,
   RESOLVE_THREAD_MUTATION,
   REVIEWED_SINCE_QUERY,
-  REVIEW_SEARCH_QUERY,
   SEARCH_MERGED_PRS_QUERY,
-  SEARCH_MY_PRS_QUERY,
   SEARCH_ORG_PRS_QUERY,
   SINGLE_PR_QUERY,
   UNRESOLVE_THREAD_MUTATION,
@@ -41,54 +39,15 @@ import { getRequiredContexts, mapOpenPrsWithChecks } from "./requiredContexts";
 
 export { clearRequiredContextsCache } from "./requiredContexts";
 export { resetMentionsCache } from "./notifications";
+export { PR_SEARCH_PAGE_SIZE, resetPrDetailCache } from "./prDetails";
 export { enqueuePr, getMergeOptions, mergePr } from "./merge";
 export { approvePr } from "./approve";
 export { getOrgTeams, requestReviewers } from "./reviewers";
 export type { MergeMethod, MergeOptions } from "./merge";
 
-/**
- * PRs per page for the searches that carry full PR detail (own open PRs, their
- * comments, and the review plate). Each node drags in checks, reviews, threads
- * and comments, and a bigger page runs past GitHub's ~10s gateway timeout
- * (502/504). The browser never sees that status — the gateway's error response
- * carries no CORS headers, so fetch rejects with a bare "Failed to fetch" — so
- * the only symptom is an unexplained failure once you have enough open PRs.
- * Keep every full-detail search on this one number.
- */
-export const PR_SEARCH_PAGE_SIZE = 10;
-
 /** Search query for the configured user's open PRs (shared by getPrs and mentions). */
 function myOpenPrsQuery(username: string): string {
   return `author:${username} type:pr state:open updated:>=${monthsAgo()}`;
-}
-
-/** Every page of a PR search, `first` at a time. */
-async function searchAllPages(
-  query: string,
-  search: string,
-  first: number,
-  signal?: AbortSignal,
-): Promise<any[]> {
-  const nodes: any[] = [];
-  let after: string | null = null;
-  do {
-    const result: {
-      search: { nodes: any[]; pageInfo?: { hasNextPage: boolean; endCursor: string | null } };
-    } = await githubGraphql(query, { query: search, first, after }, { signal });
-    nodes.push(...(result.search?.nodes || []));
-    after = result.search?.pageInfo?.hasNextPage ? result.search.pageInfo.endCursor : null;
-  } while (after);
-  return nodes;
-}
-
-/** Every page of the user's open PRs, PR_SEARCH_PAGE_SIZE at a time. */
-function searchMyOpenPrs(query: string, signal?: AbortSignal): Promise<any[]> {
-  return searchAllPages(
-    query,
-    myOpenPrsQuery(requireSettings().githubUsername),
-    PR_SEARCH_PAGE_SIZE,
-    signal,
-  );
 }
 
 /**
@@ -99,11 +58,38 @@ function searchMyOpenPrs(query: string, signal?: AbortSignal): Promise<any[]> {
 export async function getPrs(signal?: AbortSignal): Promise<{ prs: any[] }> {
   const config = requireSettings();
 
-  const nodes = await searchMyOpenPrs(SEARCH_MY_PRS_QUERY, signal);
+  const light = await lightSearch(myOpenPrsQuery(config.githubUsername), signal);
+  const nodes = await getPrNodes(light, signal);
   const prs = (await mapOpenPrsWithChecks(nodes, config.githubUsername)).filter(
     (pr: any) => pr.state === "open",
   );
   return { prs };
+}
+
+/**
+ * A detail node cut back to what the review plate has always selected, so the
+ * larger own-PR selection leaves its chips as they were: no unresolved-thread
+ * count (review threads carry no isResolved), no requested reviewers, and the
+ * same comment windows.
+ */
+function toReviewNode(n: any): any {
+  const node = { ...n };
+  delete node.reviewRequests;
+  if (node.reviewThreads) {
+    node.reviewThreads = {
+      totalCount: node.reviewThreads.totalCount,
+      nodes: (node.reviewThreads.nodes || []).slice(-30).map(
+        (t: any) =>
+          t && {
+            comments: {
+              totalCount: t.comments?.totalCount,
+              nodes: (t.comments?.nodes || []).slice(-2),
+            },
+          },
+      ),
+    };
+  }
+  return node;
 }
 
 /** Key a PR search node by repo + number, for cross-search set membership. */
@@ -134,9 +120,7 @@ export async function getReviews(
   // Three requests in parallel, not one aliased query: GitHub resolves aliased
   // searches sequentially, so the single request cost the sum of all three.
   const search = async (query: string) =>
-    (await searchAllPages(REVIEW_SEARCH_QUERY, query, PR_SEARCH_PAGE_SIZE, signal)).filter(
-      (n: any) => n && n.number,
-    );
+    (await getPrNodes(await lightSearch(query, signal), signal)).map(toReviewNode);
   const [requested, reviewedBy, commented] = await Promise.all([
     search(`review-requested:${user} ${base}`),
     search(`reviewed-by:${user} -author:${user} ${base}`),
@@ -316,16 +300,17 @@ export async function getOrgRepos(): Promise<{ repos: { full_name: string; name:
  * dropped); the notification list, subject states and per-thread comments are
  * cached between calls (see ./notifications).
  * Comments by others on the user's own open PRs are merged in from a parallel
- * GraphQL search (OWN_PR_COMMENTS_QUERY).
+ * GraphQL lookup by id (OWN_PR_COMMENTS_BY_ID_QUERY), reusing the bodies of PRs
+ * whose `updatedAt` hasn't moved.
  */
 export async function getGithubMentions(signal?: AbortSignal): Promise<{ mentions: any[] }> {
   const config = requireSettings();
   const github = githubRest();
   const since = `${monthsAgo(2)}T00:00:00Z`;
 
-  const ownPrComments = searchMyOpenPrs(OWN_PR_COMMENTS_QUERY, signal).then((nodes) =>
-    extractOwnPRComments(nodes, config.githubUsername),
-  );
+  const ownPrComments = lightSearch(myOpenPrsQuery(config.githubUsername), signal)
+    .then((light) => getOwnPrCommentNodes(light, signal))
+    .then((nodes) => extractOwnPRComments(nodes, config.githubUsername));
   // Awaited below; this only stops an unhandled rejection if notifications fail first.
   ownPrComments.catch(() => {});
 

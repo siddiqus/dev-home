@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { httpMock, useFetchAdapter } from "../../test/fetchAdapter";
 import { SETTINGS_EVENT, saveSettings, type AppSettings } from "../../services/config";
 import { ApiError } from "../http/errors";
+import { answerPrGraphql, prNode } from "../../test/githubPrs";
 import {
   clearRequiredContextsCache,
   getMergedPrs,
@@ -15,6 +16,7 @@ import {
   getReviewedSince,
   getReviews,
   PR_SEARCH_PAGE_SIZE,
+  resetPrDetailCache,
   setReviewThreadResolved,
 } from "./index";
 
@@ -41,24 +43,6 @@ function notFound(config: any) {
   return err;
 }
 
-/** Minimal open PR search node. */
-function prNode(number: number, repo = "test-org/app") {
-  return {
-    databaseId: number * 100,
-    number,
-    title: `PR ${number}`,
-    url: `https://github.com/${repo}/pull/${number}`,
-    state: "OPEN",
-    isDraft: false,
-    createdAt: "2026-09-01T00:00:00Z",
-    updatedAt: "2026-09-02T00:00:00Z",
-    author: { login: "someone", avatarUrl: "" },
-    headRefName: "feature",
-    baseRefName: "main",
-    repository: { nameWithOwner: repo },
-  };
-}
-
 let adapter: ReturnType<typeof vi.fn>;
 
 function graphqlBodies(): any[] {
@@ -72,6 +56,7 @@ beforeEach(() => {
   localStorage.clear();
   saveSettings(BASE_SETTINGS);
   clearRequiredContextsCache();
+  resetPrDetailCache();
   adapter = vi.fn(async (config: any) => {
     // Branch protection / rulesets: unprotected (fail-open).
     if (!String(config.url).endsWith("/graphql")) throw notFound(config);
@@ -111,24 +96,28 @@ describe("getOrgPrs", () => {
 });
 
 describe("getPrs", () => {
-  it("pages past the first page of open PRs, PR_SEARCH_PAGE_SIZE at a time", async () => {
+  it("pages the light search past 100 PRs, then fetches detail PR_SEARCH_PAGE_SIZE at a time", async () => {
     adapter.mockImplementation(async (config: any) => {
-      if (!String(config.url).endsWith("/graphql")) throw notFound(config);
-      const { after } = JSON.parse(config.data).variables;
-      const page = after
-        ? { nodes: [prNode(101)], pageInfo: { hasNextPage: false, endCursor: null } }
-        : {
-            nodes: Array.from({ length: 100 }, (_, i) => prNode(i + 1)),
-            pageInfo: { hasNextPage: true, endCursor: "c1" },
-          };
-      return ok(config, { data: { search: page } });
+      const answer = answerPrGraphql(config, {
+        search: ({ after }) =>
+          after
+            ? { nodes: [prNode(101)] }
+            : { nodes: Array.from({ length: 100 }, (_, i) => prNode(i + 1)), next: "c1" },
+        node: (id) => prNode(Number(id.split("#")[1])),
+      });
+      if (answer) return answer;
+      throw notFound(config);
     });
     const { prs } = await getPrs();
-    expect(prs).toHaveLength(101);
-    expect(graphqlBodies().map((b) => [b.variables.first, b.variables.after])).toEqual([
-      [PR_SEARCH_PAGE_SIZE, null],
-      [PR_SEARCH_PAGE_SIZE, "c1"],
+    expect(prs.map((pr: any) => pr.number)).toEqual(Array.from({ length: 101 }, (_, i) => i + 1));
+    const searches = graphqlBodies().filter((b) => b.query.includes("PRFingerprints"));
+    expect(searches.map((b) => [b.variables.first, b.variables.after])).toEqual([
+      [100, null],
+      [100, "c1"],
     ]);
+    const lookups = graphqlBodies().filter((b) => b.query.includes("PRDetails"));
+    expect(lookups).toHaveLength(Math.ceil(101 / PR_SEARCH_PAGE_SIZE));
+    expect(lookups.every((b) => b.variables.ids.length <= PR_SEARCH_PAGE_SIZE)).toBe(true);
   });
 
   // A page big enough to run past GitHub's ~10s gateway timeout is the bug this
@@ -447,23 +436,48 @@ describe("getPrComments", () => {
 });
 
 describe("getReviews", () => {
-  it("marks requested PRs the viewer already engaged with", async () => {
-    const nodesFor: Record<string, any[]> = {
-      "review-requested": [prNode(1), prNode(2)],
-      "reviewed-by": [prNode(1)],
-      commenter: [prNode(3)],
-    };
+  /** Serve the three review searches from `nodesFor`, keyed by qualifier, and any PR by id. */
+  function serveReviews(nodesFor: Record<string, any[]>, extra: Record<string, any> = {}) {
+    const all = new Map<string, any>();
+    for (const list of Object.values(nodesFor)) for (const n of list) all.set(n.id, n);
     adapter.mockImplementation(async (config: any) => {
-      if (!String(config.url).endsWith("/graphql")) throw notFound(config);
-      const { variables } = typeof config.data === "string" ? JSON.parse(config.data) : config.data;
-      const kind = String(variables.query).split(":")[0];
-      return ok(config, { data: { search: { nodes: nodesFor[kind] } } });
+      const answer = answerPrGraphql(config, {
+        search: ({ query, after }) => {
+          const nodes = nodesFor[String(query).split(":")[0]] ?? [];
+          return {
+            nodes: after ? nodes.slice(1) : nodes.slice(0, 1),
+            next: after ? undefined : "c1",
+          };
+        },
+        node: (id) => all.get(id) ?? null,
+        ...extra,
+      });
+      if (answer) return answer;
+      throw notFound(config);
+    });
+  }
+
+  it("marks requested PRs the viewer already engaged with", async () => {
+    adapter.mockImplementation(async (config: any) => {
+      const nodesFor: Record<string, any[]> = {
+        "review-requested": [prNode(1), prNode(2)],
+        "reviewed-by": [prNode(1)],
+        commenter: [prNode(3)],
+      };
+      const all = new Map(Object.values(nodesFor).flatMap((l) => l.map((n) => [n.id, n] as const)));
+      const answer = answerPrGraphql(config, {
+        search: ({ query }) => ({ nodes: nodesFor[String(query).split(":")[0]] }),
+        node: (id) => all.get(id) ?? null,
+      });
+      if (answer) return answer;
+      throw notFound(config);
     });
 
     const { reviews, reviewing } = await getReviews();
-    // One request per search, so they run in parallel instead of sequentially.
-    const queries = graphqlBodies().map((b) => b.variables.query);
-    expect(graphqlBodies().every((b) => b.variables.first === 10)).toBe(true);
+    // One light search per list, so they run in parallel instead of sequentially.
+    const queries = graphqlBodies()
+      .filter((b) => b.query.includes("PRFingerprints"))
+      .map((b) => b.variables.query);
     expect(queries).toHaveLength(3);
     expect(queries[0]).toMatch(/^review-requested:testuser /);
     expect(queries[1]).toMatch(/^reviewed-by:testuser -author:testuser /);
@@ -474,25 +488,51 @@ describe("getReviews", () => {
     ]);
     expect(reviewing.map((pr) => pr.number).sort()).toEqual([1, 3]);
   });
+
   it("pages through review requests instead of asking for them all at once", async () => {
-    adapter.mockImplementation(async (config: any) => {
-      if (!String(config.url).endsWith("/graphql")) throw notFound(config);
-      const { variables } = typeof config.data === "string" ? JSON.parse(config.data) : config.data;
-      if (!String(variables.query).startsWith("review-requested")) {
-        return ok(config, { data: { search: { nodes: [] } } });
-      }
-      const search = variables.after
-        ? { nodes: [prNode(2)], pageInfo: { hasNextPage: false, endCursor: null } }
-        : { nodes: [prNode(1)], pageInfo: { hasNextPage: true, endCursor: "c1" } };
-      return ok(config, { data: { search } });
-    });
+    serveReviews({ "review-requested": [prNode(1), prNode(2)] });
 
     const { reviews } = await getReviews();
-    const requested = graphqlBodies().filter((b) =>
-      String(b.variables.query).startsWith("review-requested"),
+    const requested = graphqlBodies().filter(
+      (b) =>
+        b.query.includes("PRFingerprints") &&
+        String(b.variables.query).startsWith("review-requested"),
     );
     expect(requested.map((b) => b.variables.after ?? null)).toEqual([null, "c1"]);
     expect(reviews.map((pr) => pr.number)).toEqual([1, 2]);
+  });
+
+  // PR_DETAILS_QUERY's larger thread and reviewer selection must not change a review PR's chips.
+  it("maps review PRs as the review search's lighter selection did", async () => {
+    const threads = Array.from({ length: 40 }, (_, i) => ({
+      isResolved: false,
+      comments: {
+        totalCount: 3,
+        nodes: [0, 1, 2].map((j) => ({
+          createdAt: "2026-09-03T00:00:00Z",
+          author: { login: `t${i}c${j}` },
+        })),
+      },
+    }));
+    serveReviews({
+      "review-requested": [
+        prNode(1, "test-org/app", {
+          comments: { totalCount: 0, nodes: [] },
+          reviewThreads: { totalCount: 40, nodes: threads },
+          reviewRequests: { nodes: [{ requestedReviewer: { login: "carol" } }] },
+        }),
+      ],
+    });
+
+    const [pr] = (await getReviews()).reviews;
+    expect(pr.unresolved_thread_count).toBe(0);
+    expect(pr.requested_reviewers).toBeUndefined();
+    const participants = pr.participants?.map((p: any) => p.login);
+    expect(participants).toContain("t39c2");
+    expect(participants).not.toContain("t39c0");
+    expect(participants).not.toContain("t9c2");
+    expect(pr.comment_count).toBe(90);
+    expect(pr.comment_threads_cut_off).toBe(true);
   });
 });
 

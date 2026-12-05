@@ -12,9 +12,12 @@ import {
   buildOrgPrsQuery,
   getGithubMentions,
   getMergedPrs,
+  getPrs,
   resetMentionsCache,
+  resetPrDetailCache,
 } from "./index";
 import { MENTIONS_CACHE_KEY, forgetMentionsMemory } from "./notifications";
+import { answerPrGraphql } from "../../test/githubPrs";
 
 useFetchAdapter();
 
@@ -68,7 +71,7 @@ function comment(id: number) {
 
 let adapter: ReturnType<typeof vi.fn>;
 let inbox: any[];
-/** PR nodes returned by the own-PR comments GraphQL search. */
+/** PR nodes of the user's open PRs, with comments, as the by-id lookup returns them. */
 let ownPrs: any[];
 /** When set, /notifications answers 304 to a matching If-Modified-Since. */
 let notModified: boolean;
@@ -168,6 +171,7 @@ beforeEach(() => {
   localStorage.clear();
   saveSettings(BASE_SETTINGS);
   resetMentionsCache();
+  resetPrDetailCache();
   clearListCache();
   inbox = [];
   ownPrs = [];
@@ -183,8 +187,12 @@ beforeEach(() => {
       if (isSubjectStates(config)) {
         return response(config, subjectStatesBody(JSON.parse(config.data).variables));
       }
-      // Own-PR comments search.
-      return response(config, { data: { search: { nodes: ownPrs } } });
+      const answer = answerPrGraphql(config, {
+        search: () => ({ nodes: ownPrs }),
+        node: (id) => ownPrs.find((n) => n.id === id) ?? null,
+      });
+      if (answer) return answer;
+      return response(config, { data: { search: { nodes: [] } } });
     }
     if (url.endsWith("/notifications")) {
       if (
@@ -230,6 +238,8 @@ describe("getGithubMentions own-PR comments", () => {
     inbox = [notification(1)];
     ownPrs = [
       {
+        id: "PR_5",
+        updatedAt: "2026-09-02T00:00:00Z",
         number: 5,
         title: "Mine",
         state: "OPEN",
@@ -244,6 +254,8 @@ describe("getGithubMentions own-PR comments", () => {
 
   it("pages the user's open PRs past the first page", async () => {
     const pr = (number: number, commentId: number) => ({
+      id: `PR_${number}`,
+      updatedAt: "2026-09-02T00:00:00Z",
       number,
       title: `PR ${number}`,
       state: "OPEN",
@@ -253,19 +265,65 @@ describe("getGithubMentions own-PR comments", () => {
     });
     const defaultAdapter = adapter.getMockImplementation() as (config: any) => Promise<any>;
     adapter.mockImplementation(async (config: any) => {
-      if (String(config.url).endsWith("/graphql")) {
-        const body = JSON.parse(config.data);
-        if (body.query.includes("OwnPRComments")) {
-          const search = body.variables.after
-            ? { nodes: [pr(101, 2)], pageInfo: { hasNextPage: false, endCursor: null } }
-            : { nodes: [pr(1, 1)], pageInfo: { hasNextPage: true, endCursor: "c1" } };
-          return response(config, { data: { search } });
-        }
-      }
-      return defaultAdapter(config);
+      const answer = answerPrGraphql(config, {
+        search: ({ after }) =>
+          after ? { nodes: [pr(101, 2)] } : { nodes: [pr(1, 1)], next: "c1" },
+        node: (id) => [pr(1, 1), pr(101, 2)].find((n) => n.id === id) ?? null,
+      });
+      return answer ?? defaultAdapter(config);
     });
     const { mentions } = await getGithubMentions();
     expect(mentions.map((m) => m.id).sort((a, b) => a - b)).toEqual([1, 2]);
+  });
+
+  describe("comment bodies by id", () => {
+    const withComments = (id: number, updatedAt: string, commentId: number) => ({
+      id: `PR_${id}`,
+      updatedAt,
+      number: id,
+      title: `PR ${id}`,
+      state: "OPEN",
+      repository: { nameWithOwner: "test-org/app" },
+      comments: { nodes: [prComment(commentId, "alice")] },
+      reviewThreads: { nodes: [] },
+    });
+    const commentRequests = () =>
+      adapter.mock.calls
+        .map(([c]) => JSON.parse(c.data ?? "{}"))
+        .filter((b: any) => String(b.query).includes("OwnPRComments"))
+        .map((b: any) => b.variables.ids as string[]);
+
+    it("fetches them in groups of 10 and reuses them while updatedAt is unchanged", async () => {
+      ownPrs = Array.from({ length: 25 }, (_, i) =>
+        withComments(i + 1, "2026-09-02T00:00:00Z", i + 1),
+      );
+      const first = await getGithubMentions();
+      expect(first.mentions).toHaveLength(25);
+      expect(commentRequests().map((ids) => ids.length)).toEqual([10, 10, 5]);
+
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(Date.now() + 10_000);
+      adapter.mockClear();
+      const second = await getGithubMentions();
+      expect(commentRequests()).toEqual([]);
+      expect(second.mentions.map((m) => m.id)).toEqual(first.mentions.map((m) => m.id));
+    });
+
+    it("refetches only the PR whose updatedAt moved", async () => {
+      ownPrs = [1, 2, 3].map((n) => withComments(n, "2026-09-02T00:00:00Z", n));
+      await getGithubMentions();
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(Date.now() + 10_000);
+
+      ownPrs[1] = {
+        ...withComments(2, "2026-09-03T00:00:00Z", 2),
+        comments: { nodes: [prComment(2, "alice"), prComment(20, "bob")] },
+      };
+      adapter.mockClear();
+      const { mentions } = await getGithubMentions();
+      expect(commentRequests()).toEqual([["PR_2"]]);
+      expect(mentions.map((m) => m.id).sort((a, b) => a - b)).toEqual([1, 2, 3, 20]);
+    });
   });
 });
 
@@ -317,6 +375,34 @@ describe("getGithubMentions caching", () => {
     expect(mentions).toHaveLength(50);
     // Newest 50 = ids 11..60
     expect(Math.min(...mentions.map((m) => m.id))).toBe(11);
+  });
+
+  it("fetches a cold load's 50 comments in two rounds of 25", async () => {
+    inbox = Array.from({ length: 50 }, (_, i) => notification(i + 1));
+    const answer = adapter.getMockImplementation() as (config: any) => Promise<any>;
+    let inFlight = 0;
+    let peak = 0;
+    adapter.mockImplementation(async (config: any) => {
+      if (!/\/issues\/comments\/\d+$/.test(urlOf(config))) return answer(config);
+      peak = Math.max(peak, ++inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      inFlight--;
+      return answer(config);
+    });
+    await getGithubMentions();
+    expect(commentCalls()).toHaveLength(50);
+    expect(peak).toBe(25);
+  });
+
+  it("shares the light search of the user's open PRs with My PRs loading at the same time", async () => {
+    ownPrs = [{ id: "PR_1", updatedAt: "2026-09-02T00:00:00Z", number: 1, state: "OPEN" }];
+    await Promise.all([getGithubMentions(), getPrs()]);
+    const fingerprints = adapter.mock.calls
+      .map(([c]) => c)
+      .filter(
+        (c: any) => urlOf(c).endsWith("/graphql") && String(c.data).includes("PRFingerprints"),
+      );
+    expect(fingerprints).toHaveLength(1);
   });
 
   it("stops paging once a full page yields 50 threads", async () => {
