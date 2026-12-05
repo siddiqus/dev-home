@@ -9,6 +9,7 @@ vi.mock("../services/workday", async (orig) => ({
 }));
 
 import { clearWorkdayCache, fetchWorkdaySince, fetchWorkdayStable } from "../services/workday";
+import { SETTINGS_EVENT } from "../services/config";
 import { useWorkdayExtras } from "./useWorkdayExtras";
 
 const ok = <T>(data: T) => ({ data, error: null });
@@ -45,12 +46,11 @@ async function mountLoaded(refreshKey: number) {
 }
 
 describe("useWorkdayExtras", () => {
-  it("shows the last load on a revisit, however much later, without refetching", async () => {
+  it("shows the last load on a revisit within the polling interval, without refetching", async () => {
     (await mountLoaded(0)).unmount();
 
     const now = Date.now();
-    vi.spyOn(Date, "now").mockReturnValue(now + 3 * 60 * 60 * 1000);
-    // Polling ran while Workday was closed: opening it still doesn't refetch.
+    vi.spyOn(Date, "now").mockReturnValue(now + 5 * 60 * 1000);
     const { result } = renderHook(() =>
       useWorkdayExtras(true, since, 0, { needsDone: true, assigned: noneAssigned, pollKey: 4 }),
     );
@@ -59,8 +59,58 @@ describe("useWorkdayExtras", () => {
     // Data on the very first render: no loading skeletons on the way back.
     expect(result.current.sprint.data).toEqual([]);
     expect(result.current.merged.data).toEqual([]);
+    expect(result.current.updating).toBe(false);
     expect(fetchWorkdayStable).toHaveBeenCalledTimes(1);
     expect(fetchWorkdaySince).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows an older load at once on a revisit, with its age, and refetches it quietly", async () => {
+    (await mountLoaded(0)).unmount();
+    const loadedAt = Date.now();
+
+    const later = loadedAt + 3 * 60 * 60 * 1000;
+    vi.spyOn(Date, "now").mockReturnValue(later);
+    let land!: (v: Awaited<ReturnType<typeof fetchWorkdayStable>>) => void;
+    vi.mocked(fetchWorkdayStable).mockReturnValueOnce(new Promise((r) => (land = r)));
+    const { result } = renderHook(() =>
+      useWorkdayExtras(true, since, 0, { needsDone: false, assigned: noneAssigned }),
+    );
+
+    expect(result.current.merged.data).toEqual([]);
+    expect(result.current.dataAt).toBeLessThanOrEqual(loadedAt);
+    expect(result.current.updating).toBe(true);
+    // The shared merged list is as old as the group, so it's skipped too.
+    expect(vi.mocked(fetchWorkdayStable).mock.calls[1][2]).toEqual({ force: true });
+
+    await act(async () => land({ ticketMerged: ok([]) }));
+    expect(result.current.updating).toBe(false);
+    expect(result.current.dataAt).toBe(later);
+    vi.restoreAllMocks();
+  });
+
+  it("paints lists saved by an earlier session, labelled with their age, while they refetch", async () => {
+    vi.mocked(fetchWorkdayStable).mockResolvedValueOnce({
+      ticketMerged: ok([{ number: 7, merged_at: "2026-10-28T09:00:00Z" } as GitHubPR]),
+    });
+    (await mountLoaded(0)).unmount();
+    const savedAt = Date.now();
+    // A new session: the in-memory groups are gone, the saved ones aren't.
+    window.dispatchEvent(new Event(SETTINGS_EVENT));
+
+    let land!: (v: Awaited<ReturnType<typeof fetchWorkdayStable>>) => void;
+    vi.mocked(fetchWorkdayStable).mockReturnValueOnce(new Promise((r) => (land = r)));
+    const { result } = renderHook(() =>
+      useWorkdayExtras(true, since, 0, { needsDone: false, assigned: noneAssigned }),
+    );
+    expect(result.current.merged.data?.map((p) => p.number)).toEqual([7]);
+    expect(result.current.dataAt).toBeLessThanOrEqual(savedAt);
+    expect(result.current.updating).toBe(true);
+
+    // A failed refetch keeps the saved list, and its age.
+    await act(async () => land({ ticketMerged: { data: null, error: "gh down" } }));
+    expect(result.current.merged.data?.map((p) => p.number)).toEqual([7]);
+    expect(result.current.dataAt).toBeLessThanOrEqual(savedAt);
+    expect(result.current.updating).toBe(false);
   });
 
   it("refetches quietly when the polling interval fires while mounted", async () => {

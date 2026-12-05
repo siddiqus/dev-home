@@ -8,7 +8,8 @@ import type {
 } from "../types";
 import { getDoneSince } from "../api/jira/workday";
 import { getReviewedSince } from "../api/github";
-import { SETTINGS_EVENT } from "./config";
+import { accountIdentity, loadSettings, SETTINGS_EVENT } from "./config";
+import { readCached, writeCached } from "../lib/ttlCache";
 import { fetchMyMergedPRs } from "./github";
 
 /** One independently-fetched piece: data and error are both null while loading. */
@@ -43,46 +44,108 @@ export const EMPTY_EXTRAS: WorkdayExtras = {
 type StableParts = Pick<WorkdayExtras, "ticketMerged">;
 type SinceParts = Pick<WorkdayExtras, "doneTickets" | "reviewed">;
 
+/** A loaded group and when it was fetched (ms since epoch). */
+export interface Group<T> {
+  parts: T;
+  at: number;
+}
+
 /**
  * Fully loaded groups, stamped with the refreshKey they were loaded under. The
- * view remounts on every tab switch; a visit reuses a group however old it is,
- * so opening Workday never refetches. Only a refresh (the top-bar Refresh, a
- * merge) bumps refreshKey app-wide and forces a refetch on the next visit; the
- * polling interval refreshes the groups while Workday is open (useWorkdayExtras).
- * Cleared on settings change.
+ * view remounts on every tab switch; a visit shows the group at once, and
+ * useWorkdayExtras refetches it quietly when it's older than the polling
+ * interval. A refresh (the top-bar Refresh, a merge) bumps refreshKey app-wide
+ * and forces a refetch on the next visit. Cleared on settings change.
  */
-const groupCache = new Map<string, { refreshKey: number; parts: object }>();
+const groupCache = new Map<string, Group<object> & { refreshKey: number }>();
+
+/**
+ * The same groups saved across sessions, so a cold start paints them (labelled
+ * with their age) while they refetch. Kept per account; old lookbacks are dropped.
+ */
+const SAVED_KEY = "dev-home-workday-saved";
+const SAVED_VERSION = 1;
+const SAVED_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const SAVED_LOOKBACKS = 3;
+
+interface SavedWorkday {
+  version: number;
+  owner: string;
+  groups: Record<string, Group<object>>;
+}
+
+function readSaved(): Record<string, Group<object>> {
+  const saved = readCached<SavedWorkday>(SAVED_KEY, SAVED_MAX_AGE_MS);
+  if (!saved || saved.version !== SAVED_VERSION) return {};
+  if (saved.owner !== accountIdentity(loadSettings())) return {};
+  return saved.groups ?? {};
+}
+
+function writeSaved(key: string, group: Group<object>): void {
+  const groups = { ...readSaved(), [key]: group };
+  const lookbacks = Object.keys(groups)
+    .filter((k) => k.startsWith("since:"))
+    .sort((a, b) => groups[b].at - groups[a].at);
+  for (const k of lookbacks.slice(SAVED_LOOKBACKS)) delete groups[k];
+  writeCached(SAVED_KEY, {
+    version: SAVED_VERSION,
+    owner: accountIdentity(loadSettings()),
+    groups,
+  });
+}
 
 if (typeof window !== "undefined") {
   window.addEventListener(SETTINGS_EVENT, () => groupCache.clear());
 }
 
-function readGroup<T>(key: string, refreshKey: number): T | null {
+function readGroup<T>(key: string, refreshKey: number): Group<T> | null {
   const hit = groupCache.get(key);
   if (!hit || hit.refreshKey !== refreshKey) return null;
-  return hit.parts as T;
+  return { parts: hit.parts as T, at: hit.at };
+}
+
+function readSavedGroup<T>(key: string): Group<T> | null {
+  const hit = readSaved()[key];
+  return hit && typeof hit.at === "number" ? { parts: hit.parts as T, at: hit.at } : null;
 }
 
 /** A group with a failed part isn't kept, so the next visit retries it. */
-function writeGroup(key: string, refreshKey: number, parts: Record<string, Part<unknown>>): void {
+function writeGroup(
+  key: string,
+  refreshKey: number,
+  parts: Record<string, Part<unknown>>,
+  at: number,
+): void {
   if (Object.values(parts).some((p) => p.error !== null)) return;
-  groupCache.set(key, { refreshKey, parts });
+  groupCache.set(key, { refreshKey, parts, at });
+  writeSaved(key, { parts, at });
 }
 
 const sinceKey = (since: Date) => `since:${since.getTime()}`;
 
 export const cachedWorkdayStable = (refreshKey: number) =>
   readGroup<StableParts>("stable", refreshKey);
-export const rememberWorkdayStable = (refreshKey: number, parts: StableParts) =>
-  writeGroup("stable", refreshKey, parts);
+export const savedWorkdayStable = () => readSavedGroup<StableParts>("stable");
+export const rememberWorkdayStable = (refreshKey: number, parts: StableParts, at = Date.now()) =>
+  writeGroup("stable", refreshKey, parts, at);
 export const cachedWorkdaySince = (since: Date, refreshKey: number) =>
   readGroup<SinceParts>(sinceKey(since), refreshKey);
-export const rememberWorkdaySince = (since: Date, refreshKey: number, parts: SinceParts) =>
-  writeGroup(sinceKey(since), refreshKey, parts);
+export const savedWorkdaySince = (since: Date) => readSavedGroup<SinceParts>(sinceKey(since));
+export const rememberWorkdaySince = (
+  since: Date,
+  refreshKey: number,
+  parts: SinceParts,
+  at = Date.now(),
+) => writeGroup(sinceKey(since), refreshKey, parts, at);
 
-/** Test helper: forget every cached group. */
+/** Test helper: forget every cached group, saved ones included. */
 export function clearWorkdayCache(): void {
   groupCache.clear();
+  try {
+    localStorage.removeItem(SAVED_KEY);
+  } catch {
+    // storage unavailable
+  }
 }
 
 /** Settle one request into a Part so a failure stays local to its section. */

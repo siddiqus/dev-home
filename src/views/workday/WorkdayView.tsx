@@ -5,6 +5,7 @@ import { IconCopy, IconFold, IconFoldDown, IconRefresh, IconSun } from "@tabler/
 import type { GitHubComment, GitHubPR, JiraComment, JiraIssue, Note, NoteType } from "../../types";
 import { EmptyState } from "../../components/EmptyState";
 import { LastUpdated } from "../../components/LastUpdated";
+import { parseTimestamp } from "../../utils/time";
 import { PRDetailModal } from "../../components/PRDetailModal";
 import type { PendingPR } from "../../components/DescriptionModal";
 import { SegmentedTabs } from "../../components/SegmentedTabs";
@@ -89,6 +90,12 @@ export interface WorkdayViewProps {
    * doesn't count). Deck state updates wait for it. Defaults to true.
    */
   sourcesLoaded?: boolean;
+  /**
+   * Every deck source has data on hand, fetched this session or saved by an
+   * earlier one: the deck paints from it (labelled with its age) instead of
+   * skeletons while the sources refetch. Defaults to false.
+   */
+  sourcesSaved?: boolean;
   /** A dashboard source failed; deck state updates are held back while set. */
   sourceError?: string | null;
   /**
@@ -126,6 +133,8 @@ const LOOKBACK_LABELS: Record<Lookback, string> = {
   "7d": "7 days",
 };
 const NO_MENTIONS: never[] = [];
+/** Past this the polling interval should have refreshed it, so the header calls the data old. */
+const STALE_AFTER_MS = 15 * 60 * 1000;
 const noop = () => {};
 
 /** Deck keys stand down while a drawer (Jira issue) or a modal (note editor) is open. */
@@ -246,6 +255,7 @@ export function WorkdayView(props: WorkdayViewProps) {
     loading,
     mentionsLoading = false,
     sourcesLoaded = true,
+    sourcesSaved = false,
     sourceError = null,
     assignedLoaded = true,
     jiraBaseUrl,
@@ -285,13 +295,6 @@ export function WorkdayView(props: WorkdayViewProps) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const openIssue = useOptionalJiraDrawer();
-  // Track if we've finished at least one load, so the refresh spinner skips the first load.
-  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
-  useEffect(() => {
-    if (!loading && !hasLoadedOnce) {
-      setHasLoadedOnce(true);
-    }
-  }, [loading, hasLoadedOnce]);
 
   // F / S switch modes, except while typing or with a modal open.
   useEffect(() => {
@@ -1146,13 +1149,22 @@ export function WorkdayView(props: WorkdayViewProps) {
   }
 
   const sinceLabel = formatSinceLabel(since);
-  // First load: skeletons until every source has fetched, rather than a
-  // half-built deck from cache-seeded data that reshuffles once fresh data
-  // lands. A failed source shows whatever is cached instead of skeletons forever.
+  // First load: skeletons until every source has data, fetched now or saved by
+  // an earlier session (shown with its age), rather than a half-built deck that
+  // reshuffles as the missing sources land. A failed source shows whatever is
+  // cached instead of skeletons forever.
   // The merged list counts as a source here: the Merged recently group sits
   // above Open, so landing late would push every Open row down.
   const firstLoad =
-    (!sourcesLoaded || (mergedPRs === null && !extras.merged.error)) && !sourceError;
+    (!(sourcesLoaded || sourcesSaved) || (mergedPRs === null && !extras.merged.error)) &&
+    !sourceError;
+  // The oldest data on screen, and whether anything behind it is refetching.
+  const shownAt = [
+    props.updatedAt ? parseTimestamp(props.updatedAt).getTime() : null,
+    extras.dataAt,
+  ].filter((t): t is number => typeof t === "number" && Number.isFinite(t));
+  const dataAt = shownAt.length > 0 ? new Date(Math.min(...shownAt)).toISOString() : undefined;
+  const refreshing = !firstLoad && (loading || mentionsLoading || extras.updating);
   // Counts wait for every source the deck reads (notes, mentions and merged PRs
   // too), so they don't climb as each one lands; a refresh hides them again.
   const countsReady =
@@ -1222,10 +1234,10 @@ export function WorkdayView(props: WorkdayViewProps) {
                       </Button>
                     </>
                   )}
-                  <LastUpdated at={props.updatedAt} updating={loading && hasLoadedOnce} />
+                  <LastUpdated at={dataAt} updating={refreshing} staleAfterMs={STALE_AFTER_MS} />
                   {/* The spinner takes the icon's place, so nothing in the row moves. */}
                   <Button variant="outline-secondary" size="sm" onClick={onRefresh}>
-                    {loading && hasLoadedOnce ? (
+                    {refreshing ? (
                       <Spinner
                         animation="border"
                         size="sm"
@@ -1241,6 +1253,16 @@ export function WorkdayView(props: WorkdayViewProps) {
                 </div>
               )}
 
+              {phone && (
+                <div className="workday-phone-stale">
+                  <LastUpdated
+                    at={dataAt}
+                    updating={refreshing}
+                    staleAfterMs={STALE_AFTER_MS}
+                    staleOnly
+                  />
+                </div>
+              )}
               {mode === "focus" ? (
                 <DeckMode
                   deck={shownDeck}

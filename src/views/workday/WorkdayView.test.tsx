@@ -195,20 +195,20 @@ describe("WorkdayView", () => {
   });
 
   it("shows spinner while loading after first data, but not on first load", () => {
-    const { rerender } = renderView({ loading: true });
+    const { rerender } = renderView({ loading: true, sourcesLoaded: false });
     // First load: no spinner even though loading=true
     expect(screen.queryByLabelText("Refreshing")).toBeNull();
 
     // First load completes
-    rerender({ loading: false });
+    rerender({ loading: false, sourcesLoaded: true });
     expect(screen.queryByLabelText("Refreshing")).toBeNull();
 
     // Subsequent refresh: spinner shows
-    rerender({ loading: true });
+    rerender({ loading: true, sourcesLoaded: true });
     expect(screen.getByLabelText("Refreshing")).toBeTruthy();
 
     // Refresh completes: spinner disappears
-    rerender({ loading: false });
+    rerender({ loading: false, sourcesLoaded: true });
     expect(screen.queryByLabelText("Refreshing")).toBeNull();
   });
 
@@ -1686,6 +1686,44 @@ describe("WorkdayView final review follow-ups", () => {
     rerender({ openPRs: deckPRs, allIssues: deckIssues, loading: false, sourcesLoaded: true });
     expect(screen.queryByTestId("deck-rail-skeleton")).toBeNull();
     expect(screen.getAllByText(/Move asset sync to a queue/).length).toBeGreaterThan(0);
+  });
+
+  it("paints the deck from data saved by an earlier session while it refetches, with its age", () => {
+    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+    const { rerender } = renderView({
+      openPRs: deckPRs,
+      allIssues: deckIssues,
+      loading: true,
+      sourcesLoaded: false,
+      sourcesSaved: true,
+      updatedAt: twoHoursAgo,
+    });
+    expect(screen.queryByTestId("deck-rail-skeleton")).toBeNull();
+    expect(screen.getAllByText(/Move asset sync to a queue/).length).toBeGreaterThan(0);
+    expect(screen.getByLabelText("Refreshing")).toBeTruthy();
+    expect(screen.getByText(/Data from 2h ago · updating…/)).toBeTruthy();
+
+    // The refetch failed: the saved deck stays, still called out as old.
+    rerender({
+      openPRs: deckPRs,
+      allIssues: deckIssues,
+      loading: false,
+      sourcesLoaded: false,
+      sourcesSaved: true,
+      updatedAt: twoHoursAgo,
+      sourceError: "GitHub PRs: Failed to fetch",
+    });
+    expect(screen.getByText(/Data from 2h ago/)).toBeTruthy();
+    expect(screen.queryByText(/updating/)).toBeNull();
+  });
+
+  it("calls out old data on a phone, where there's no header", () => {
+    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+    const { rerender } = renderView({ phone: true, updatedAt: twoHoursAgo });
+    expect(screen.getByText(/Data from 2h ago/)).toBeTruthy();
+    rerender({ phone: true, updatedAt: new Date().toISOString() });
+    expect(screen.queryByText(/Data from/)).toBeNull();
+    expect(screen.queryByText(/Last updated/)).toBeNull();
   });
 
   it("drops first-load skeletons for cached data when a source fails", () => {

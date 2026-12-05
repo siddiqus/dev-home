@@ -42,4 +42,40 @@ describe("LastUpdated", () => {
     const { container } = render(<LastUpdated at={undefined} />);
     expect(container).toBeEmptyDOMElement();
   });
+
+  describe("with staleAfterMs", () => {
+    const TEN_MIN = 10 * 60_000;
+
+    it("calls out data older than the threshold with its age, even while updating", () => {
+      render(<LastUpdated at="2026-11-02T10:00:00Z" staleAfterMs={TEN_MIN} updating />);
+      expect(screen.getByRole("status")).toHaveTextContent("Data from 2h ago · updating…");
+    });
+
+    it("keeps calling it out once the refresh ends without fresh data", () => {
+      render(<LastUpdated at="2026-11-02T10:00:00Z" staleAfterMs={TEN_MIN} />);
+      expect(screen.getByRole("status")).toHaveTextContent("Data from 2h ago");
+      expect(screen.queryByText(/updating/)).not.toBeInTheDocument();
+    });
+
+    it("turns stale as time passes without a refresh", () => {
+      render(<LastUpdated at="2026-11-02T11:55:00Z" staleAfterMs={TEN_MIN} />);
+      expect(screen.getByText("Last updated 5m ago")).toBeInTheDocument();
+      act(() => {
+        vi.advanceTimersByTime(6 * 60_000);
+      });
+      expect(screen.getByRole("status")).toHaveTextContent("Data from 11m ago");
+    });
+
+    it("shows the usual labels for recent data", () => {
+      render(<LastUpdated at="2026-11-02T11:55:00Z" staleAfterMs={TEN_MIN} updating />);
+      expect(screen.getByText("Updating…")).toBeInTheDocument();
+    });
+
+    it("shows nothing for recent data when staleOnly", () => {
+      const { container } = render(
+        <LastUpdated at="2026-11-02T11:55:00Z" staleAfterMs={TEN_MIN} staleOnly />,
+      );
+      expect(container).toBeEmptyDOMElement();
+    });
+  });
 });

@@ -2083,3 +2083,11 @@ button.deck-rail-row:focus-visible {
   padding-top: 9px;
   padding-bottom: 9px;
 }
+
+.workday-phone-stale:empty {
+  display: none;
+}
+
+.workday-phone-stale {
+  padding: 4px 12px 0;
+}

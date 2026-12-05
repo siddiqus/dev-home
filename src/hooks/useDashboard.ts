@@ -16,7 +16,8 @@ import { readCached, writeCached } from "../lib/ttlCache";
 
 const POLLING_INTERVAL_MS = 10 * 60 * 1000; // 10 minutes
 const CACHE_KEY = "dev-home-dashboard-cache";
-const CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
+/** Saved data paints at once (labelled with its age) while it refetches; older than this is dropped. */
+const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** A source that failed, with the line shown for it in the error banner. */
 export interface SourceFailure {
@@ -41,7 +42,14 @@ interface DashboardCacheData extends Partial<DashboardData> {
   jiraIssues?: JiraIssue[];
   /** accountIdentity() of the settings the cache was written under. */
   owner?: string;
+  /** When each source's data was fetched; caches without it seed no source as saved. */
+  sourceAt?: Partial<Record<DataSource, number>>;
   timestamp: number;
+}
+
+interface LoadedCache {
+  data: DashboardData;
+  sourceAt: Map<DataSource, number>;
 }
 
 const EMPTY_DATA: DashboardData = {
@@ -54,7 +62,7 @@ const EMPTY_DATA: DashboardData = {
   reviewingPRs: [],
 };
 
-function loadCache(): DashboardData | null {
+function loadCache(): LoadedCache | null {
   // Discard stale caches and caches written for another account.
   const parsed = readCached<DashboardCacheData>(CACHE_KEY, CACHE_TTL_MS);
   if (!parsed) return null;
@@ -62,7 +70,13 @@ function loadCache(): DashboardData | null {
     return null;
   }
   const list = <T>(v: T[] | undefined): T[] => (Array.isArray(v) ? v : []);
-  return {
+  const sourceAt = new Map<DataSource, number>();
+  for (const [source, at] of Object.entries(parsed.sourceAt ?? {})) {
+    if (typeof at === "number" && isRemoteSource(source as DataSource)) {
+      sourceAt.set(source as DataSource, at);
+    }
+  }
+  const data: DashboardData = {
     assignedJiraIssues: list(parsed.assignedJiraIssues ?? parsed.jiraIssues),
     extraJiraIssues: list(parsed.extraJiraIssues),
     jiraComments: list(parsed.jiraComments),
@@ -71,10 +85,15 @@ function loadCache(): DashboardData | null {
     reviewRequests: list(parsed.reviewRequests),
     reviewingPRs: list(parsed.reviewingPRs),
   };
+  return { data, sourceAt };
 }
 
-function saveCache(data: DashboardData): void {
-  writeCached(CACHE_KEY, { ...data, owner: accountIdentity(loadSettings()) });
+function saveCache(data: DashboardData, sourceAt: Map<DataSource, number>): void {
+  writeCached(CACHE_KEY, {
+    ...data,
+    owner: accountIdentity(loadSettings()),
+    sourceAt: Object.fromEntries(sourceAt),
+  });
 }
 
 /** Assigned issues followed by enrichment extras not already assigned. */
@@ -102,6 +121,11 @@ interface UseDashboardReturn {
   loadedSources: ReadonlySet<DataSource>;
   /** When each source last completed a fetch (ms since epoch). */
   fetchedAt: ReadonlyMap<DataSource, number>;
+  /**
+   * Sources showing data saved by an earlier session, with when it was fetched.
+   * A source drops out once it fetches this session (it moves to fetchedAt).
+   */
+  savedAt: ReadonlyMap<DataSource, number>;
   loading: boolean;
   jiraIssuesLoading: boolean;
   jiraCommentsLoading: boolean;
@@ -127,7 +151,7 @@ interface UseDashboardReturn {
 
 export function useDashboard(active: boolean): UseDashboardReturn {
   const cachedRef = useRef(loadCache());
-  const initial = cachedRef.current ?? EMPTY_DATA;
+  const initial = cachedRef.current?.data ?? EMPTY_DATA;
   // Issues strictly assigned to the current user. Unlike jiraIssues, this is
   // never merged with PR-referenced tickets, so it stays clean for "My Tasks".
   const [assignedJiraIssues, setAssignedJiraIssues] = useState<JiraIssue[]>(
@@ -145,6 +169,9 @@ export function useDashboard(active: boolean): UseDashboardReturn {
   const [reviewingPRs, setReviewingPRs] = useState<GitHubPR[]>(initial.reviewingPRs);
   const [loadedSources, setLoadedSources] = useState<ReadonlySet<DataSource>>(() => new Set());
   const [fetchedAt, setFetchedAt] = useState<ReadonlyMap<DataSource, number>>(() => new Map());
+  const [savedAt, setSavedAt] = useState<ReadonlyMap<DataSource, number>>(
+    () => new Map(cachedRef.current?.sourceAt),
+  );
   const [loading, setLoading] = useState<boolean>(false);
   const [jiraIssuesLoading, setJiraIssuesLoading] = useState<boolean>(false);
   const [jiraCommentsLoading, setJiraCommentsLoading] = useState<boolean>(false);
@@ -169,6 +196,8 @@ export function useDashboard(active: boolean): UseDashboardReturn {
   const loadedRef = useRef<Set<DataSource>>(new Set());
   const inFlightRef = useRef<Map<DataSource, AbortController>>(new Map());
   const lastFetchedRef = useRef<Map<DataSource, number>>(new Map());
+  // When each source's data on hand was fetched, this session or an earlier one (saved with the cache).
+  const sourceAtRef = useRef<Map<DataSource, number>>(new Map(cachedRef.current?.sourceAt));
   // True while at least one requested source is in flight (drives `loading`).
   const anyInFlight = () => inFlightRef.current.size > 0;
   // Bumped when the account changes; work started under an older generation
@@ -191,7 +220,7 @@ export function useDashboard(active: boolean): UseDashboardReturn {
   const errorsRef = useRef<Map<DataSource, string>>(new Map());
 
   const persistCache = useCallback(() => {
-    saveCache(dataRef.current);
+    saveCache(dataRef.current, sourceAtRef.current);
   }, []);
 
   const publishError = useCallback(() => {
@@ -213,8 +242,16 @@ export function useDashboard(active: boolean): UseDashboardReturn {
   );
 
   const markLoaded = useCallback((source: DataSource) => {
-    lastFetchedRef.current.set(source, Date.now());
+    const now = Date.now();
+    lastFetchedRef.current.set(source, now);
+    sourceAtRef.current.set(source, now);
     setFetchedAt(new Map(lastFetchedRef.current));
+    setSavedAt((prev) => {
+      if (!prev.has(source)) return prev;
+      const next = new Map(prev);
+      next.delete(source);
+      return next;
+    });
     if (loadedRef.current.has(source)) return;
     loadedRef.current.add(source);
     setLoadedSources(new Set(loadedRef.current));
@@ -521,7 +558,9 @@ export function useDashboard(active: boolean): UseDashboardReturn {
       inFlightRef.current.clear();
       loadedRef.current.clear();
       lastFetchedRef.current.clear();
+      sourceAtRef.current.clear();
       setFetchedAt(new Map());
+      setSavedAt(new Map());
       enrichingRef.current.clear();
       errorsRef.current.clear();
       setFailedSources([]);
@@ -612,6 +651,7 @@ export function useDashboard(active: boolean): UseDashboardReturn {
     reviewingPRs,
     loadedSources,
     fetchedAt,
+    savedAt,
     loading,
     jiraIssuesLoading,
     jiraCommentsLoading,

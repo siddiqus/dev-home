@@ -3,3 +3,10 @@
   color: var(--color-text-muted);
   white-space: nowrap;
 }
+
+.last-updated--stale {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-status-warning);
+}

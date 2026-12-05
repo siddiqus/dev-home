@@ -15,7 +15,7 @@ vi.mock("./github", async (orig) => ({
 
 import * as jira from "../api/jira/workday";
 import * as gh from "../api/github";
-import { SETTINGS_EVENT } from "./config";
+import { saveSettings, SETTINGS_EVENT } from "./config";
 import { fetchMyMergedPRs } from "./github";
 import {
   cachedWorkdaySince,
@@ -25,6 +25,8 @@ import {
   fetchWorkdaySince,
   rememberWorkdaySince,
   rememberWorkdayStable,
+  savedWorkdaySince,
+  savedWorkdayStable,
   sprintParts,
 } from "./workday";
 import type { JiraIssue } from "../types";
@@ -75,10 +77,11 @@ describe("workday cache", () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it("reuses a loaded group however old it is, so opening Workday never refetches", () => {
+  it("keeps a loaded group however old it is, stamped with when it was fetched", () => {
     rememberWorkdayStable(3, stable);
+    const at = Date.now();
     vi.advanceTimersByTime(3 * 60 * 60_000);
-    expect(cachedWorkdayStable(3)).toEqual(stable);
+    expect(cachedWorkdayStable(3)).toEqual({ parts: stable, at });
   });
 
   it("misses once refreshKey has moved on", () => {
@@ -93,7 +96,7 @@ describe("workday cache", () => {
 
   it("keys the since group by its start date", () => {
     rememberWorkdaySince(since, 3, sinceParts);
-    expect(cachedWorkdaySince(new Date(since), 3)).toEqual(sinceParts);
+    expect(cachedWorkdaySince(new Date(since), 3)?.parts).toEqual(sinceParts);
     expect(cachedWorkdaySince(new Date("2026-10-25T00:00:00Z"), 3)).toBeNull();
   });
 
@@ -103,6 +106,50 @@ describe("workday cache", () => {
     window.dispatchEvent(new Event(SETTINGS_EVENT));
     expect(cachedWorkdayStable(3)).toBeNull();
     expect(cachedWorkdaySince(since, 3)).toBeNull();
+  });
+
+  describe("saved across sessions", () => {
+    const settings = {
+      jiraBaseUrl: "https://x.atlassian.net",
+      jiraEmail: "me@x.com",
+      jiraApiToken: "t",
+      githubToken: "g",
+      githubUsername: "me",
+      githubOrg: "",
+      hiddenTabs: [],
+    };
+    beforeEach(() => saveSettings(settings));
+
+    it("saves loaded groups with their fetch time, for any refreshKey", () => {
+      rememberWorkdayStable(3, stable);
+      rememberWorkdaySince(since, 3, sinceParts);
+      const at = Date.now();
+      window.dispatchEvent(new Event(SETTINGS_EVENT));
+      expect(savedWorkdayStable()).toEqual({ parts: stable, at });
+      expect(savedWorkdaySince(since)).toEqual({ parts: sinceParts, at });
+    });
+
+    it("doesn't save a group with a failed part", () => {
+      rememberWorkdayStable(3, { ticketMerged: { data: null, error: "gh down" } });
+      expect(savedWorkdayStable()).toBeNull();
+    });
+
+    it("ignores groups saved for another account", () => {
+      rememberWorkdayStable(3, stable);
+      saveSettings({ ...settings, githubUsername: "someone-else" });
+      expect(savedWorkdayStable()).toBeNull();
+    });
+
+    it("keeps only the three most recent lookbacks", () => {
+      const day = (d: number) => new Date(`2026-10-2${d}T00:00:00Z`);
+      for (const d of [1, 2, 3, 4]) {
+        rememberWorkdaySince(day(d), 3, sinceParts);
+        vi.advanceTimersByTime(1000);
+      }
+      expect(savedWorkdaySince(day(1))).toBeNull();
+      expect(savedWorkdaySince(day(2))).not.toBeNull();
+      expect(savedWorkdaySince(day(4))).not.toBeNull();
+    });
   });
 });
 

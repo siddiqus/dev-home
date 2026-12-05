@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, act, waitFor } from "@testing-library/react";
-import { saveSettings, loadSettings } from "../services/config";
+import { saveSettings, loadSettings, accountIdentity } from "../services/config";
 
 vi.mock("../services/jira", () => ({
   fetchAssignedIssues: vi.fn(),
@@ -209,5 +209,48 @@ describe("useDashboard patchPR", () => {
     const { result } = await loaded();
     act(() => result.current.patchPR(listed(2, { title: "merged", state: "merged" })));
     expect(result.current.openPRs.map((p) => p.title)).toEqual(["PR 1", "PR 2"]);
+  });
+});
+
+describe("useDashboard saved data", () => {
+  const CACHE_KEY = "dev-home-dashboard-cache";
+  const owner = () => accountIdentity(loadSettings());
+  const seed = (entry: object) =>
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ owner: owner(), ...entry }));
+
+  it("paints saved sources with when they were fetched, until each fetches this session", async () => {
+    const twoHoursAgo = Date.now() - 2 * 60 * 60 * 1000;
+    seed({
+      openPRs: [pr(9, "AA-9 saved")],
+      assignedJiraIssues: [issue("AA-9")],
+      sourceAt: { openPRs: twoHoursAgo, jiraIssues: twoHoursAgo - 1000 },
+      timestamp: twoHoursAgo,
+    });
+    const { result } = renderHook(() => useDashboard(true));
+    expect(result.current.openPRs.map((p) => p.number)).toEqual([9]);
+    expect(Object.fromEntries(result.current.savedAt)).toEqual({
+      openPRs: twoHoursAgo,
+      jiraIssues: twoHoursAgo - 1000,
+    });
+
+    act(() => result.current.ensure(["openPRs"]));
+    await waitFor(() => expect(result.current.savedAt.has("openPRs")).toBe(false));
+    expect(result.current.savedAt.get("jiraIssues")).toBe(twoHoursAgo - 1000);
+    const saved = JSON.parse(localStorage.getItem(CACHE_KEY)!);
+    expect(saved.sourceAt.jiraIssues).toBe(twoHoursAgo - 1000);
+    expect(saved.sourceAt.openPRs).toBeGreaterThan(twoHoursAgo);
+  });
+
+  it("paints data saved hours ago rather than starting empty", () => {
+    const sixHoursAgo = Date.now() - 6 * 60 * 60 * 1000;
+    seed({ openPRs: [pr(9, "x")], sourceAt: { openPRs: sixHoursAgo }, timestamp: sixHoursAgo });
+    const { result } = renderHook(() => useDashboard(true));
+    expect(result.current.openPRs.map((p) => p.number)).toEqual([9]);
+  });
+
+  it("marks no source saved for a cache from before fetch times were kept", () => {
+    seed({ openPRs: [pr(9, "x")], timestamp: Date.now() });
+    const { result } = renderHook(() => useDashboard(true));
+    expect(result.current.savedAt.size).toBe(0);
   });
 });

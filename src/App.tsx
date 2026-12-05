@@ -220,6 +220,7 @@ export default function App() {
     reviewingPRs,
     loadedSources,
     fetchedAt,
+    savedAt,
     loading,
     jiraIssuesLoading,
     jiraCommentsLoading,
@@ -234,14 +235,16 @@ export default function App() {
     refreshKey,
     pollKey,
   } = useDashboard(configured);
-  // Workday's "Last updated": its least recently fetched source, so the label
-  // never claims fresher data than is on screen. A source that never fetched is skipped.
+  // Workday's "Last updated": its least recently fetched source (this session or
+  // saved by an earlier one), so the label never claims fresher data than is on
+  // screen. A source with no data yet is skipped.
   const workdayUpdatedAt = useMemo(() => {
     const times = PAGE_REFRESH.workday.sources
-      .map((s) => fetchedAt.get(s))
+      .map((s) => fetchedAt.get(s) ?? savedAt.get(s))
       .filter((t): t is number => t !== undefined);
     return times.length > 0 ? new Date(Math.min(...times)).toISOString() : undefined;
-  }, [fetchedAt]);
+  }, [fetchedAt, savedAt]);
+  const hasData = (s: DataSource) => loadedSources.has(s) || savedAt.has(s);
   const notesApi = useNotes(configured);
   const {
     notes,
@@ -794,8 +797,11 @@ export default function App() {
                           loadedSources.has("reviewRequests") &&
                           loadedSources.has("jiraIssues")
                         }
+                        sourcesSaved={
+                          hasData("openPRs") && hasData("reviewRequests") && hasData("jiraIssues")
+                        }
                         sourceError={error}
-                        assignedLoaded={loadedSources.has("jiraIssues")}
+                        assignedLoaded={hasData("jiraIssues")}
                         jiraBaseUrl={jiraBaseUrl}
                         githubUsername={githubUsername}
                         weekendDays={weekendDays}
