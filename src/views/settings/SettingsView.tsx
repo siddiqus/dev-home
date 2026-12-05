@@ -255,7 +255,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {!phone && (
         <SettingsSection
           title="Sidebar"
-          description="Choose which items appear in the sidebar. Summary is always shown."
+          description="Choose which items appear in the sidebar. Workday is always shown."
         >
           <MenuItemsToggle formState={formState} setFormState={setFormState} />
         </SettingsSection>

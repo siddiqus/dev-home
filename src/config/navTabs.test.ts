@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { effectiveTabFor, isTabVisible, NAV_GROUPS } from "./navTabs";
+import { effectiveTabFor, isTabVisible, NAV_GROUPS, NAV_TABS, TOGGLEABLE_GROUPS } from "./navTabs";
 import { sourcesFor, PAGE_REFRESH } from "./tabData";
 
 const ctx = { hiddenTabs: [] as string[], githubOrg: "acme" };
@@ -27,14 +27,15 @@ describe("isTabVisible", () => {
 });
 
 describe("workday tab", () => {
-  it("sits right after Summary and is toggleable", () => {
-    expect(NAV_GROUPS[0].tabs.map((t) => t.key).slice(0, 2)).toEqual(["summary", "workday"]);
-    expect(isTabVisible("workday", ctx)).toBe(true);
-    expect(isTabVisible("workday", { ...ctx, hiddenTabs: ["workday"] })).toBe(false);
+  it("is the first tab and can't be hidden", () => {
+    expect(NAV_GROUPS[0].tabs[0].key).toBe("workday");
+    expect(NAV_TABS.some((t) => t.key === "summary")).toBe(false);
+    expect(TOGGLEABLE_GROUPS.flatMap((g) => g.tabs).some((t) => t.key === "workday")).toBe(false);
+    expect(isTabVisible("workday", { ...ctx, hiddenTabs: ["workday"] })).toBe(true);
   });
 
   it("loads the reused dashboard sources and has a page refresh", () => {
-    expect(sourcesFor("workday", { boardEnabled: false })).toEqual([
+    expect(sourcesFor("workday")).toEqual([
       "openPRs",
       "reviewRequests",
       "jiraIssues",
@@ -60,10 +61,12 @@ describe("effectiveTabFor", () => {
     expect(effectiveTabFor("prs", { ...ready, configured: false, phone: true })).toBe("settings");
   });
 
-  it("keeps a visible tab and falls back to Summary otherwise", () => {
+  it("keeps a visible tab and falls back to Workday otherwise", () => {
     expect(effectiveTabFor("prs", ready)).toBe("prs");
-    expect(effectiveTabFor("jira-tasks", ready)).toBe("summary");
-    expect(effectiveTabFor("board", { ...ready, hiddenTabs: ["board"] })).toBe("summary");
+    expect(effectiveTabFor("summary", ready)).toBe("workday");
+    expect(effectiveTabFor("jira-tasks", ready)).toBe("workday");
+    expect(effectiveTabFor("board", { ...ready, hiddenTabs: ["board"] })).toBe("workday");
+    expect(effectiveTabFor("workday", { ...ready, hiddenTabs: ["workday"] })).toBe("workday");
   });
 
   it("lets a phone reach PR search (All PRs) when it's available", () => {

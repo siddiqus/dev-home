@@ -1,7 +1,7 @@
 import type { Note } from "../types";
 import type { BadgeVariant } from "../components/primitives/Badge";
 
-/** Badge shown for a note's type, shared by Summary, Kanban, Notes and Focus. */
+/** Badge shown for a note's type, shared by Kanban, Notes and Focus. */
 export function noteBadge(note: Pick<Note, "type">): {
   label: string;
   variant: BadgeVariant;

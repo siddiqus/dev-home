@@ -7,7 +7,6 @@ import {
   IconRefresh,
   IconSettings,
   IconBrandGithub,
-  IconLayoutDashboard,
   IconColumns3,
   IconNotes,
   IconSubtask,
@@ -38,12 +37,12 @@ import { RecentTeamsNav } from "./views/teams/RecentTeamsNav";
 import { AppProviders } from "./context/AppProviders";
 import { SourceErrorAlert } from "./components/SourceErrorAlert";
 import { reviewRequestSource } from "./context/MergeContext";
-import { SummaryView } from "./views/summary/SummaryView";
 import { JiraTasks } from "./components/JiraTasks";
 import { JiraMentionsView } from "./views/mentions/JiraMentionsView";
 import { GitHubMentionsView } from "./views/mentions/GitHubMentionsView";
 import { PRsView } from "./views/prs/PRsView";
 import { ReviewsView } from "./views/reviews/ReviewsView";
+import { WorkdayView } from "./views/workday/WorkdayView";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { UpdateToast } from "./components/UpdateToast";
 import { Toast, useToast } from "./components/Toast";
@@ -65,7 +64,7 @@ import { jiraBrowseUrl } from "./utils/tickets";
 import { prNoteKey } from "./utils/prNotes";
 import { trackEvent } from "./lib/analytics";
 
-// Views off the default (summary) path load on first visit. Heavy deps ride along:
+// Views off the default (workday) path load on first visit. Heavy deps ride along:
 // tiptap in the note editor, @dnd-kit in the board, the cockpit in team dashboard.
 const JiraIssueSearch = lazy(() =>
   import("./components/JiraIssueSearch").then((m) => ({ default: m.JiraIssueSearch })),
@@ -97,9 +96,6 @@ const TeamDashboardView = lazy(() =>
 const PomodoroView = lazy(() =>
   import("./views/pomodoro/PomodoroView").then((m) => ({ default: m.PomodoroView })),
 );
-const WorkdayView = lazy(() =>
-  import("./views/workday/WorkdayView").then((m) => ({ default: m.WorkdayView })),
-);
 
 const viewFallback = (
   <div className="d-flex justify-content-center py-5">
@@ -124,9 +120,9 @@ export default function App() {
   const [activeTab, setActiveTab] = useState(() => {
     const saved = localStorage.getItem("dev-home-active-tab");
     // Workday V2 became Workday.
-    return (saved === "workday-v2" ? "workday" : saved) || "summary";
+    return (saved === "workday-v2" ? "workday" : saved) || "workday";
   });
-  const prevTabRef = useRef(activeTab !== "settings" ? activeTab : "summary");
+  const prevTabRef = useRef(activeTab !== "settings" ? activeTab : "workday");
   useEffect(() => {
     localStorage.setItem("dev-home-active-tab", activeTab);
     if (activeTab !== "settings") {
@@ -184,7 +180,7 @@ export default function App() {
   // The phone's app menu, behind the top bar's ☰.
   const [phoneMenuOpen, setPhoneMenuOpen] = useState(false);
 
-  // Settings until configured; then the saved tab, or summary if it's unknown
+  // Settings until configured; then the saved tab, or Workday if it's unknown
   // (e.g. a stale saved key), hidden, or missing its prerequisites. A phone
   // shows Workday whatever the saved tab.
   const effectiveTab = effectiveTabFor(activeTab, {
@@ -204,11 +200,7 @@ export default function App() {
 
   // Data sources the current tab needs (src/config/tabData.ts). Drives lazy
   // loading, per-tab hook gating, sidebar badges, and the scoped Refresh button.
-  const boardEnabled = !hiddenTabs.includes("board");
-  const activeSources = useMemo(
-    () => new Set(sourcesFor(effectiveTab, { boardEnabled })),
-    [effectiveTab, boardEnabled],
-  );
+  const activeSources = useMemo(() => new Set(sourcesFor(effectiveTab)), [effectiveTab]);
 
   const {
     jiraIssues,
@@ -274,7 +266,6 @@ export default function App() {
   const {
     columnTiles,
     loading: kanbanLoading,
-    doneItemIds,
     moveItem: kanbanMoveItem,
     refresh: refreshKanban,
   } = useKanban({
@@ -294,17 +285,17 @@ export default function App() {
   // are gated via the hooks above.
   useEffect(() => {
     if (!configured) return;
-    ensure(sourcesFor(effectiveTab, { boardEnabled }));
-  }, [configured, effectiveTab, boardEnabled, ensure]);
+    ensure(sourcesFor(effectiveTab));
+  }, [configured, effectiveTab, ensure]);
 
   // Refresh only the currently viewed tab's data (plus its local sources), and
   // bump refreshKey so self-fetching views (PRs, Org PRs) reload too.
   const handleRefresh = useCallback(() => {
-    const sources = sourcesFor(effectiveTab, { boardEnabled });
+    const sources = sourcesFor(effectiveTab);
     refresh(sources);
     if (sources.includes("notes")) refreshNotes();
     if (sources.includes("kanban")) refreshKanban();
-  }, [effectiveTab, boardEnabled, refresh, refreshNotes, refreshKanban]);
+  }, [effectiveTab, refresh, refreshNotes, refreshKanban]);
 
   // A Merge button merged or queued a PR: refetch the open PRs so its row drops
   // out (refreshKey also reloads Workday's and My PRs' merged lists).
@@ -601,7 +592,6 @@ export default function App() {
               {(() => {
                 // Runtime per-tab metadata (icons + live counts) keyed by tab key.
                 const tabMeta: Record<string, { icon: Icon }> = {
-                  summary: { icon: IconLayoutDashboard },
                   workday: { icon: IconSun },
                   board: { icon: IconColumns3 },
                   notes: { icon: IconNotes },
@@ -753,32 +743,6 @@ export default function App() {
                   />
                 ) : (
                   <div className="tab-content-area" key={effectiveTab}>
-                    {effectiveTab === "summary" && (
-                      <SummaryView
-                        jiraIssues={assignedJiraIssues}
-                        jiraComments={jiraComments}
-                        githubMentions={githubMentions}
-                        openPRs={openPRs}
-                        reviewRequests={reviewRequests}
-                        loading={loading}
-                        jiraIssuesLoading={jiraIssuesLoading}
-                        jiraCommentsLoading={jiraCommentsLoading}
-                        githubMentionsLoading={githubMentionsLoading}
-                        openPRsLoading={openPRsLoading}
-                        reviewRequestsLoading={reviewRequestsLoading}
-                        notesLoading={notesLoading}
-                        jiraBaseUrl={jiraBaseUrl}
-                        onNavigate={setActiveTab}
-                        notes={unresolvedNotes}
-                        onResolveNote={resolveNote}
-                        onAddNote={() => setShowNoteEditor(true)}
-                        onOpenNote={(note) => {
-                          setOpenNote(note);
-                          setShowNoteEditor(true);
-                        }}
-                        doneItemIds={doneItemIds}
-                      />
-                    )}
                     {effectiveTab === "workday" && (
                       <WorkdayView
                         configured={configured}

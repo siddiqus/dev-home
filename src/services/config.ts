@@ -7,7 +7,7 @@ export interface AppSettings {
   githubToken: string;
   githubUsername: string;
   githubOrg: string;
-  /** Sidebar tab keys the user has hidden. Summary is never included. */
+  /** Sidebar tab keys the user has hidden. Workday can't be hidden, so it's ignored here. */
   hiddenTabs: string[];
   /** Days off, as JS getDay() values (0 = Sun). Absent → DEFAULT_WEEKEND_DAYS. */
   weekendDays?: number[];

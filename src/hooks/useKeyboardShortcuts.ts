@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
 const tabShortcuts: Record<string, string> = {
-  0: "summary",
+  0: "workday",
   2: "board",
   3: "notes",
   4: "jira",

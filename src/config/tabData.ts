@@ -32,12 +32,7 @@ export function isRemoteSource(s: DataSource): boolean {
   return remoteSources.includes(s);
 }
 
-/**
- * Static tab → sources map. The `summary` tab's optional `kanban` dependency is
- * layered on in `sourcesFor` based on `boardEnabled`, so it is omitted here.
- */
 const TAB_SOURCES: Record<string, DataSource[]> = {
-  summary: ["openPRs", "reviewRequests", "jiraIssues", "jiraComments", "githubMentions", "notes"],
   // Plus its own lazy extras (useWorkdayExtras), refetched on refreshKey and polling, never on opening. Mentions feed Focus mode.
   workday: ["openPRs", "reviewRequests", "jiraIssues", "jiraComments", "githubMentions", "notes"],
   board: ["openPRs", "reviewRequests", "notes", "kanban"],
@@ -60,7 +55,7 @@ const TAB_SOURCES: Record<string, DataSource[]> = {
 /**
  * Tabs with a top-bar refresh button, mapped to the source(s) the page owns.
  * Unlike TAB_SOURCES, this omits enrichment-only deps (e.g. jiraIssues on My
- * PRs) so a page refresh stays scoped. Aggregate tabs (summary/board) use
+ * PRs) so a page refresh stays scoped. Aggregate tabs (board) use
  * the sidebar Refresh; self-fetching tabs (org-prs, teams, jira-search) have
  * their own in-page refresh controls.
  */
@@ -77,15 +72,7 @@ export const PAGE_REFRESH: Record<string, { sources: DataSource[]; label: string
   notes: { sources: ["notes"], label: "Refresh notes" },
 };
 
-/**
- * Returns the data sources a tab needs. Unknown tab keys return an empty array.
- *
- * `summary` additionally requires `kanban` when `opts.boardEnabled` is true.
- */
-export function sourcesFor(tabKey: string, opts: { boardEnabled: boolean }): DataSource[] {
-  const base = TAB_SOURCES[tabKey] ?? [];
-  if (tabKey === "summary" && opts.boardEnabled) {
-    return [...base, "kanban"];
-  }
-  return base;
+/** Returns the data sources a tab needs. Unknown tab keys return an empty array. */
+export function sourcesFor(tabKey: string): DataSource[] {
+  return TAB_SOURCES[tabKey] ?? [];
 }

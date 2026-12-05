@@ -25,7 +25,6 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     key: "general",
     tabs: [
-      { key: "summary", label: "Summary" },
       { key: "workday", label: "Workday" },
       { key: "board", label: "Board" },
       { key: "notes", label: "Notes" },
@@ -70,12 +69,12 @@ export const NAV_TABS: NavTab[] = NAV_GROUPS.flatMap((g) => g.tabs);
 
 /**
  * Sidebar groups restricted to the tabs the user is allowed to hide, so the
- * settings toggle list mirrors the sidebar's sections. Summary is always shown
- * as a landing tab.
+ * settings toggle list mirrors the sidebar's sections. Workday is always shown
+ * as the landing tab.
  */
 export const TOGGLEABLE_GROUPS: NavGroup[] = NAV_GROUPS.map((g) => ({
   ...g,
-  tabs: g.tabs.filter((t) => t.key !== "summary"),
+  tabs: g.tabs.filter((t) => t.key !== "workday"),
 })).filter((g) => g.tabs.length > 0);
 
 /** Routable tabs that aren't sidebar entries. */
@@ -92,7 +91,7 @@ export function isTabVisible(
   key: string,
   ctx: { hiddenTabs: readonly string[]; githubOrg: string },
 ): boolean {
-  if (key === "settings") return true;
+  if (key === "settings" || key === "workday") return true;
   if (!EXTRA_TABS.has(key) && !NAV_TABS.some((t) => t.key === key)) return false;
   if (ctx.hiddenTabs.includes(key)) return false;
   if (ORG_TABS.has(key)) return !!ctx.githubOrg;
@@ -103,7 +102,7 @@ export function isTabVisible(
  * The tab to show for the saved `activeTab`. Settings comes first until the app
  * is configured. A phone gets Workday (Focus), PR search (All PRs) when it's
  * available, and Settings; anything else lands on Workday. Elsewhere an unknown,
- * hidden or unavailable tab falls back to summary.
+ * hidden or unavailable tab falls back to Workday.
  */
 export function effectiveTabFor(
   activeTab: string,
@@ -120,5 +119,5 @@ export function effectiveTabFor(
     if (activeTab === "settings") return "settings";
     return activeTab === "org-prs" && isTabVisible(activeTab, ctx) ? activeTab : "workday";
   }
-  return isTabVisible(activeTab, ctx) ? activeTab : "summary";
+  return isTabVisible(activeTab, ctx) ? activeTab : "workday";
 }
