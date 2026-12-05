@@ -148,11 +148,17 @@ describe("PR fingerprint search", () => {
       "mergeable",
       "reviewDecision",
       "mergeQueueEntry",
-      "statusCheckRollup { state }",
+      "statusCheckRollup { state contexts(first: 1)",
+      "checkRunCount",
+      "statusContextCountsByState",
     ]) {
       expect(selection).toContain(field);
     }
-    expect(selection).not.toMatch(/\b(contexts|reviews|reviewThreads|comments|labels)\b/);
+    // Counts only: no check runs, reviews or comments.
+    expect(selection).not.toMatch(
+      /\b(nodes \{ \.\.\. on CheckRun|reviews|reviewThreads|comments|labels)\b/,
+    );
+    expect(selection).not.toContain("CheckRun {");
     expect(PR_LIGHT_SEARCH_QUERY).toMatch(/search\(query: \$query, type: ISSUE/);
   });
 });

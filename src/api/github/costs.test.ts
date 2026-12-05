@@ -293,7 +293,7 @@ describe("getGithubMentions own-PR comments", () => {
         .filter((b: any) => String(b.query).includes("OwnPRComments"))
         .map((b: any) => b.variables.ids as string[]);
 
-    it("fetches them in groups of 10 and reuses them while updatedAt is unchanged", async () => {
+    it("fetches them in groups of 10 on every load, so an edited comment shows", async () => {
       ownPrs = Array.from({ length: 25 }, (_, i) =>
         withComments(i + 1, "2026-09-02T00:00:00Z", i + 1),
       );
@@ -303,26 +303,14 @@ describe("getGithubMentions own-PR comments", () => {
 
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(Date.now() + 10_000);
-      adapter.mockClear();
-      const second = await getGithubMentions();
-      expect(commentRequests()).toEqual([]);
-      expect(second.mentions.map((m) => m.id)).toEqual(first.mentions.map((m) => m.id));
-    });
-
-    it("refetches only the PR whose updatedAt moved", async () => {
-      ownPrs = [1, 2, 3].map((n) => withComments(n, "2026-09-02T00:00:00Z", n));
-      await getGithubMentions();
-      vi.useFakeTimers({ toFake: ["Date"] });
-      vi.setSystemTime(Date.now() + 10_000);
-
-      ownPrs[1] = {
-        ...withComments(2, "2026-09-03T00:00:00Z", 2),
-        comments: { nodes: [prComment(2, "alice"), prComment(20, "bob")] },
+      ownPrs[0] = {
+        ...ownPrs[0],
+        comments: { nodes: [{ ...prComment(1, "alice"), body: "edited" }] },
       };
       adapter.mockClear();
-      const { mentions } = await getGithubMentions();
-      expect(commentRequests()).toEqual([["PR_2"]]);
-      expect(mentions.map((m) => m.id).sort((a, b) => a - b)).toEqual([1, 2, 3, 20]);
+      const second = await getGithubMentions();
+      expect(commentRequests().map((ids) => ids.length)).toEqual([10, 10, 5]);
+      expect(second.mentions.find((m) => m.id === 1)?.body).toBe("edited");
     });
   });
 });

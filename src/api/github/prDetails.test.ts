@@ -155,6 +155,41 @@ describe("PR detail cache", () => {
     expect(detailIds()).toEqual(["PR_test-org/app#1"]);
   });
 
+  it("refetches a PR when a check re-runs, though the rollup state didn't change", async () => {
+    const rollup = (checkRunCount: number) => ({
+      commits: {
+        nodes: [
+          {
+            commit: {
+              statusCheckRollup: {
+                state: "FAILURE",
+                contexts: {
+                  checkRunCount,
+                  statusContextCount: 0,
+                  checkRunCountsByState: [{ state: "FAILURE", count: 1 }],
+                  statusContextCountsByState: [],
+                  nodes: [],
+                },
+              },
+            },
+          },
+        ],
+      },
+    });
+    put(prNode(1, "test-org/app", rollup(3)));
+    await getPrs();
+    later();
+    adapter.mockClear();
+    await getPrs();
+    expect(detailRequests()).toEqual([]);
+
+    put(prNode(1, "test-org/app", rollup(4)));
+    later();
+    adapter.mockClear();
+    await getPrs();
+    expect(detailIds()).toEqual(["PR_test-org/app#1"]);
+  });
+
   it("asks for ids PR_SEARCH_PAGE_SIZE at a time, in parallel, and returns search order", async () => {
     const nodes = Array.from({ length: 25 }, (_, i) => prNode(i + 1));
     put(...nodes.reverse());
@@ -195,11 +230,10 @@ describe("PR detail cache", () => {
     expect(peak).toBe(6);
   });
 
-  it("drops a PR GitHub can no longer return", async () => {
+  it("fails the call when GitHub doesn't return a PR the search just listed", async () => {
     put(prNode(1), prNode(2));
     hidden.add("PR_test-org/app#1");
-    const { prs } = await getPrs();
-    expect(prs.map((pr: any) => pr.number)).toEqual([2]);
+    await expect(getPrs()).rejects.toThrow(/didn't return every listed PR/);
   });
 });
 

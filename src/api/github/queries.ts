@@ -8,9 +8,16 @@
  * keeps stale re-runs attached to the commit — see ./checks). Kept
  * as one constant so all PR queries stay in lockstep.
  */
+/** Check counts by state: a re-run adds runs without moving the rollup state or `updatedAt`. */
+const ROLLUP_COUNTS = `checkRunCount
+    statusContextCount
+    checkRunCountsByState { state count }
+    statusContextCountsByState { state count }`;
+
 export const PR_CHECKS_ROLLUP = `statusCheckRollup {
   state
   contexts(first: 100) {
+    ${ROLLUP_COUNTS}
     nodes {
       ... on CheckRun { name conclusion status detailsUrl startedAt completedAt }
       ... on StatusContext { context state targetUrl createdAt }
@@ -116,7 +123,9 @@ export const PR_LIGHT_SEARCH_QUERY = `
           mergeable
           reviewDecision
           mergeQueueEntry { id }
-          commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+          commits(last: 1) {
+            nodes { commit { statusCheckRollup { state contexts(first: 1) { ${ROLLUP_COUNTS} } } } }
+          }
         }
       }
     }

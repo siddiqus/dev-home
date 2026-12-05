@@ -151,8 +151,24 @@ export async function lightSearch(search: string, signal?: AbortSignal): Promise
   return waitFor(flight, signal);
 }
 
-const rollupState = (n: any): string =>
-  n.commits?.nodes?.[0]?.commit?.statusCheckRollup?.state ?? "";
+const rollup = (n: any) => n.commits?.nodes?.[0]?.commit?.statusCheckRollup;
+const rollupState = (n: any): string => rollup(n)?.state ?? "";
+
+function rollupCounts(n: any): string {
+  const c = rollup(n)?.contexts;
+  if (!c) return "";
+  const byState = (list: any[] | undefined) =>
+    (list ?? [])
+      .map((s) => `${s.state}:${s.count}`)
+      .sort()
+      .join(",");
+  return [
+    c.checkRunCount,
+    c.statusContextCount,
+    byState(c.checkRunCountsByState),
+    byState(c.statusContextCountsByState),
+  ].join("/");
+}
 
 function fingerprint(n: any): string {
   return [
@@ -162,6 +178,7 @@ function fingerprint(n: any): string {
     n.reviewDecision,
     n.mergeQueueEntry ? "queued" : "",
     rollupState(n),
+    rollupCounts(n),
   ].join("|");
 }
 
@@ -279,7 +296,8 @@ async function fetchDetails(ids: string[], signal?: AbortSignal): Promise<Map<st
  * Full detail nodes for fingerprint nodes from lightSearch, in the same order.
  * A cached node is reused while its fingerprint matches, unless a pending check
  * or unknown mergeability means GitHub is still settling it; everything else is
- * fetched by id. A PR GitHub can't return is left out.
+ * fetched by id. A listed PR GitHub doesn't return fails the call (the
+ * search just listed it, so that's an error such as a timeout, not a deletion).
  */
 export async function getPrNodes(light: any[], signal?: AbortSignal): Promise<any[]> {
   const store = details();
@@ -302,32 +320,29 @@ export async function getPrNodes(light: any[], signal?: AbortSignal): Promise<an
       saveDetails();
     }
   }
-  return light.map((l) => byId.get(l.id)).filter(Boolean);
+  if (light.some((l) => !byId.has(l.id))) {
+    throw new Error("GitHub didn't return every listed PR's details; try again.");
+  }
+  return light.map((l) => byId.get(l.id));
 }
-
-const ownCommentNodes = new Map<string, { updatedAt: string; node: any }>();
 
 /**
  * Comment bodies on the user's open PRs (see OWN_PR_COMMENTS_BY_ID_QUERY), for
- * the fingerprint nodes of lightSearch. A PR's comments are reused while its
- * `updatedAt` is unchanged (a new comment bumps it); the rest are fetched
- * PR_SEARCH_PAGE_SIZE per request, in parallel.
+ * the fingerprint nodes of lightSearch, PR_SEARCH_PAGE_SIZE per request in
+ * parallel. Not cached: editing a comment needn't bump the PR's `updatedAt`.
  */
 export async function getOwnPrCommentNodes(light: any[], signal?: AbortSignal): Promise<any[]> {
-  const updatedAt = new Map<string, string>(light.map((l) => [l.id, l.updatedAt]));
-  for (const id of ownCommentNodes.keys()) if (!updatedAt.has(id)) ownCommentNodes.delete(id);
-  const stale = [...updatedAt.keys()].filter(
-    (id) => ownCommentNodes.get(id)?.updatedAt !== updatedAt.get(id),
-  );
+  const found = new Map<string, any>();
   await Promise.all(
-    chunks(stale, PR_SEARCH_PAGE_SIZE).map(async (batch) => {
-      const found = await limited(() => requestNodes(OWN_PR_COMMENTS_BY_ID_QUERY, batch, signal));
-      for (const [id, node] of found) {
-        ownCommentNodes.set(id, { updatedAt: updatedAt.get(id) as string, node });
-      }
+    chunks(
+      light.map((l) => l.id),
+      PR_SEARCH_PAGE_SIZE,
+    ).map(async (batch) => {
+      const nodes = await limited(() => requestNodes(OWN_PR_COMMENTS_BY_ID_QUERY, batch, signal));
+      for (const [id, node] of nodes) found.set(id, node);
     }),
   );
-  return light.map((l) => ownCommentNodes.get(l.id)?.node).filter(Boolean);
+  return light.map((l) => found.get(l.id)).filter(Boolean);
 }
 
 /** Drop every cached PR detail and shared search, in memory and saved (settings changed). */
@@ -346,7 +361,6 @@ export function forgetPrDetailMemory(): void {
   detailCacheOwner = null;
   detailCacheDirty = false;
   lightFlights.clear();
-  ownCommentNodes.clear();
 }
 
 if (typeof window !== "undefined") {
