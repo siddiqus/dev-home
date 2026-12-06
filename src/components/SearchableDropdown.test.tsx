@@ -59,7 +59,7 @@ describe("MultiSelectDropdown", () => {
     expect(screen.queryByText("rkhan")).not.toBeInTheDocument();
   });
 
-  it("heads each section, keeps picks first within it, and shows a glyph and label override", () => {
+  it("puts picks in a Selected block above the sections, and shows a glyph and label override", () => {
     render(
       <MultiSelectDropdown
         items={[
@@ -79,7 +79,7 @@ describe("MultiSelectDropdown", () => {
     fireEvent.click(screen.getByRole("combobox"));
     // The trigger's tooltip also lists the picks; read only the open list.
     const rows = screen
-      .getAllByText(/^(Teams|People|Web|Core|abu|zed)$/)
+      .getAllByText(/^(Selected|Teams|People|Web|Core|abu|zed)$/)
       .filter((el) => !el.closest(".multi-select-tooltip"))
       // The row's own text, without its icon or count.
       .map((el) =>
@@ -88,7 +88,7 @@ describe("MultiSelectDropdown", () => {
           .map((n) => n.textContent)
           .join(""),
       );
-    expect(rows).toEqual(["Teams", "Core", "Web", "People", "zed", "abu"]);
+    expect(rows).toEqual(["Selected", "Core", "zed", "Teams", "Web", "People", "abu"]);
     expect(screen.getByText("team-icon")).toBeInTheDocument();
   });
 });

@@ -49,9 +49,25 @@ export const MultiSelectDropdown: React.FC<MultiSelectDropdownProps> = ({
     const base = search ? items.filter((item) => itemMatches(item, search)) : items;
     const selected = base.filter((item) => selectedSet.has(item.value));
     const unselected = base.filter((item) => !selectedSet.has(item.value));
-    // Selected first within each section.
-    return bySection([...selected, ...unselected], items);
+    // Picks sit at the top of the list in their own block, then the rest by section.
+    return [...bySection(selected, items), ...bySection(unselected, items)];
   }, [items, search, selectedSet]);
+
+  // Picks come first in `filtered`. In a sectioned list they get a "Selected" header
+  // above them; the rest keep their section headers.
+  const selectedCount = useMemo(
+    () => filtered.filter((item) => selectedSet.has(item.value)).length,
+    [filtered, selectedSet],
+  );
+  const sectioned = useMemo(() => items.some((item) => item.group), [items]);
+
+  const groupHeader = (i: number): string | undefined => {
+    if (!sectioned) return undefined;
+    if (selectedCount > 0 && i === 0) return "Selected";
+    if (i < selectedCount) return undefined;
+    const group = filtered[i].group;
+    return i === selectedCount || group !== filtered[i - 1]?.group ? group : undefined;
+  };
 
   // Derive a noun from allLabel for count display (e.g., "All authors" -> "authors")
   const noun = useMemo(() => {
@@ -269,56 +285,59 @@ export const MultiSelectDropdown: React.FC<MultiSelectDropdownProps> = ({
                 {allLabel}
               </div>
 
-              {filtered.map((item, i) => (
-                <React.Fragment key={item.value}>
-                  {item.group && item.group !== filtered[i - 1]?.group && (
-                    <div className="multi-select-group" role="presentation">
-                      {item.group}
+              {filtered.map((item, i) => {
+                const header = groupHeader(i);
+                return (
+                  <React.Fragment key={item.value}>
+                    {header && (
+                      <div className="multi-select-group" role="presentation">
+                        {header}
+                      </div>
+                    )}
+                    <div
+                      data-index={i + 1}
+                      className={`multi-select-item ${selectedSet.has(item.value) ? "fw-bold" : ""} ${
+                        highlightedIndex === i + 1 ? "multi-select-item--active" : ""
+                      } ${item.count === 0 ? "multi-select-item--empty" : ""}`}
+                      onMouseEnter={() => setHighlightedIndex(i + 1)}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        handleToggle(item.value);
+                      }}
+                    >
+                      <span className="multi-select-check">
+                        {selectedSet.has(item.value) && <IconCheck size={14} />}
+                      </span>
+                      {item.glyph ??
+                        (item.icon && (
+                          <Avatar
+                            src={item.icon}
+                            alt={item.label}
+                            size="sm"
+                            style={{ width: 18, height: 18 }}
+                          />
+                        ))}
+                      {item.tag && (
+                        <span className={`multi-select-tag multi-select-tag--${item.tag.tone}`}>
+                          {item.tag.label}
+                        </span>
+                      )}
+                      {/* Only a hinted label is wrapped (and truncated); others stay bare and wrap. */}
+                      {item.hint ? (
+                        <span className="multi-select-label">
+                          {item.label}
+                          <span className="dropdown-item-hint">{item.hint}</span>
+                        </span>
+                      ) : (
+                        item.label
+                      )}
+                      {item.count !== undefined && (
+                        <span className="multi-select-count-badge">{item.count}</span>
+                      )}
                     </div>
-                  )}
-                  <div
-                    data-index={i + 1}
-                    className={`multi-select-item ${selectedSet.has(item.value) ? "fw-bold" : ""} ${
-                      highlightedIndex === i + 1 ? "multi-select-item--active" : ""
-                    } ${item.count === 0 ? "multi-select-item--empty" : ""}`}
-                    onMouseEnter={() => setHighlightedIndex(i + 1)}
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      handleToggle(item.value);
-                    }}
-                  >
-                    <span className="multi-select-check">
-                      {selectedSet.has(item.value) && <IconCheck size={14} />}
-                    </span>
-                    {item.glyph ??
-                      (item.icon && (
-                        <Avatar
-                          src={item.icon}
-                          alt={item.label}
-                          size="sm"
-                          style={{ width: 18, height: 18 }}
-                        />
-                      ))}
-                    {item.tag && (
-                      <span className={`multi-select-tag multi-select-tag--${item.tag.tone}`}>
-                        {item.tag.label}
-                      </span>
-                    )}
-                    {/* Only a hinted label is wrapped (and truncated); others stay bare and wrap. */}
-                    {item.hint ? (
-                      <span className="multi-select-label">
-                        {item.label}
-                        <span className="dropdown-item-hint">{item.hint}</span>
-                      </span>
-                    ) : (
-                      item.label
-                    )}
-                    {item.count !== undefined && (
-                      <span className="multi-select-count-badge">{item.count}</span>
-                    )}
-                  </div>
-                </React.Fragment>
-              ))}
+                  </React.Fragment>
+                );
+              })}
               {filtered.length === 0 && (
                 <div className="px-3 py-2 text-secondary-custom" style={{ fontSize: "0.8125rem" }}>
                   No matches
