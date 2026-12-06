@@ -1253,16 +1253,6 @@ export function WorkdayView(props: WorkdayViewProps) {
                 </div>
               )}
 
-              {phone && (
-                <div className="workday-phone-stale">
-                  <LastUpdated
-                    at={dataAt}
-                    updating={refreshing}
-                    staleAfterMs={STALE_AFTER_MS}
-                    staleOnly
-                  />
-                </div>
-              )}
               {mode === "focus" ? (
                 <DeckMode
                   deck={shownDeck}
@@ -1307,6 +1297,14 @@ export function WorkdayView(props: WorkdayViewProps) {
                           total: stops.length,
                           tickets: rail.length,
                           jumps: deckJumps(rail),
+                          staleNote: (
+                            <LastUpdated
+                              at={dataAt}
+                              updating={refreshing}
+                              staleAfterMs={STALE_AFTER_MS}
+                              staleOnly
+                            />
+                          ),
                           mergedNew: mergedSeen.hasNew,
                           activityNew,
                           onFind: openPalette,

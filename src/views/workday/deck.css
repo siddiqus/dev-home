@@ -1987,21 +1987,28 @@ button.deck-rail-row:focus-visible {
 .deck-rail-trigger-dot--merged {
   background: var(--color-status-purple);
 }
-/* Jump chips at the bar's right end; scroll sideways rather than squeeze if a phone is narrow. */
-.deck-phone-jumps {
+/* The bar's middle, between the Items button and search: the old-data callout,
+   then the jump chips at its right end. Scrolls sideways rather than squeezing. */
+.deck-phone-mid {
   display: flex;
-  gap: 4px;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
   min-width: 0;
-  margin-left: auto;
   overflow-x: auto;
   scrollbar-width: none;
 }
+.deck-phone-mid .last-updated {
+  flex: none;
+}
+.deck-phone-jumps {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
 .deck-phone-find {
   flex: none;
-  margin-left: auto;
-}
-.deck-phone-jumps + .deck-phone-find {
-  margin-left: 0;
 }
 .deck-jump {
   display: inline-flex;
@@ -2082,12 +2089,4 @@ button.deck-rail-row:focus-visible {
 .deck-rail-drawer .deck-rail-row {
   padding-top: 9px;
   padding-bottom: 9px;
-}
-
-.workday-phone-stale:empty {
-  display: none;
-}
-
-.workday-phone-stale {
-  padding: 4px 12px 0;
 }

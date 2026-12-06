@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Button from "react-bootstrap/Button";
 import Offcanvas from "react-bootstrap/Offcanvas";
@@ -86,8 +86,10 @@ export interface PhoneDeck {
   total: number;
   /** The rail's length, for the drawer title and the deck bar's Tickets button. */
   tickets: number;
-  /** The deck bar's jump chips, at its right end: one per kind of card on the deck. */
+  /** The deck bar's jump chips: one per kind of card on the deck. */
   jumps: DeckJump[];
+  /** Old-data callout for the bar's middle, ahead of the jump chips. */
+  staleNote?: ReactNode;
   /** Something merged that the drawer hasn't shown yet: a purple dot on the Items button. */
   mergedNew?: boolean;
   /** Unseen activity on an item that isn't on the deck's card: a blue dot beside it. */
@@ -313,26 +315,29 @@ export function DeckMode({
               </span>
             )}
           </button>
-          {showCounts && phone.jumps.length > 0 && (
-            // A tap goes to the kind's first card, as a pick from the drawer does;
-            // the chip of the card on show is tinted, so the bar says where you are.
-            <div className="deck-phone-jumps" role="group" aria-label="Jump to">
-              {phone.jumps.map((j) => {
-                const on = ticket !== null && deckKind(ticket) === j.kind;
-                return (
-                  <button
-                    key={j.kind}
-                    type="button"
-                    className={`deck-jump${on ? " deck-jump--on" : ""}`}
-                    aria-current={on || undefined}
-                    onClick={() => onSelect(j.firstId)}
-                  >
-                    {j.label} <span className="deck-jump-count">{j.count}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
+          <div className="deck-phone-mid">
+            {phone.staleNote}
+            {showCounts && phone.jumps.length > 0 && (
+              // A tap goes to the kind's first card, as a pick from the drawer does;
+              // the chip of the card on show is tinted, so the bar says where you are.
+              <div className="deck-phone-jumps" role="group" aria-label="Jump to">
+                {phone.jumps.map((j) => {
+                  const on = ticket !== null && deckKind(ticket) === j.kind;
+                  return (
+                    <button
+                      key={j.kind}
+                      type="button"
+                      className={`deck-jump${on ? " deck-jump--on" : ""}`}
+                      aria-current={on || undefined}
+                      onClick={() => onSelect(j.firstId)}
+                    >
+                      {j.label} <span className="deck-jump-count">{j.count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
           <button
             type="button"
             className="deck-rail-trigger deck-phone-find"
