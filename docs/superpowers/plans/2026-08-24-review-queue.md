@@ -14,7 +14,7 @@
 
 - **No new dependencies.** No chart lib, no table lib — plain `<table>` + Bootstrap classes, as the sibling cockpit panels do.
 - **Keep the existing `RawPR` scalar fields** `first_review_at`, `review_state`, `review_requested` — `risk.ts` and `prFlow.ts` read them. New structured fields are added alongside, not in place of them.
-- **Bots and teams never count as a person reviewer.** A review whose author `__typename === "Bot"`, or a review *request* whose `__typename === "Team"`, does not make a PR "have a reviewer".
+- **Bots and teams never count as a person reviewer.** A review whose author `__typename === "Bot"`, or a review _request_ whose `__typename === "Team"`, does not make a PR "have a reviewer".
 - **Open PRs only** appear in the queue (`state === "open"`). Merged/closed are excluded from the queue but still flow to the other services.
 - **Server tests:** `cd server && yarn test`. **Frontend tests:** `yarn test` (from repo root). Both are `vitest run`.
 - **Server typecheck** (no tsc build script exists): `cd server && npx tsc --noEmit -p tsconfig.json`.
@@ -29,12 +29,14 @@
 The core triage logic. Pure and total — no I/O, no `now` needed (sort is by `updatedAt`, states are relative). Also adds the shared types it needs.
 
 **Files:**
+
 - Modify: `server/src/services/teamAggregation.ts` (extend `RawPR`, add `RawReview`, `RawReviewRequest`)
 - Modify: `server/src/services/dashboard/types.ts` (add `ReviewQueueEntry`)
 - Create: `server/src/services/dashboard/reviewQueue.ts`
 - Test: `server/src/services/dashboard/reviewQueue.test.ts`
 
 **Interfaces:**
+
 - Consumes: `RawPR` (extended below).
 - Produces:
   - `interface RawReview { login: string; typename: string; state: string; submittedAt: string | null }`
@@ -151,7 +153,14 @@ describe("computeReviewQueue", () => {
     const [e] = computeReviewQueue([
       mkPr({
         reviewDecision: "CHANGES_REQUESTED",
-        reviews: [{ login: "bob", typename: "User", state: "CHANGES_REQUESTED", submittedAt: "2026-08-02T00:00:00Z" }],
+        reviews: [
+          {
+            login: "bob",
+            typename: "User",
+            state: "CHANGES_REQUESTED",
+            submittedAt: "2026-08-02T00:00:00Z",
+          },
+        ],
       }),
     ]);
     expect(e.state).toBe("author");
@@ -162,7 +171,14 @@ describe("computeReviewQueue", () => {
     const [e] = computeReviewQueue([
       mkPr({
         lastCommitAt: "2026-08-01T00:00:00Z",
-        reviews: [{ login: "bob", typename: "User", state: "COMMENTED", submittedAt: "2026-08-03T00:00:00Z" }],
+        reviews: [
+          {
+            login: "bob",
+            typename: "User",
+            state: "COMMENTED",
+            submittedAt: "2026-08-03T00:00:00Z",
+          },
+        ],
       }),
     ]);
     expect(e.state).toBe("author");
@@ -174,7 +190,14 @@ describe("computeReviewQueue", () => {
       mkPr({
         reviewDecision: "APPROVED",
         lastCommitAt: "2026-08-01T00:00:00Z",
-        reviews: [{ login: "bob", typename: "User", state: "APPROVED", submittedAt: "2026-08-03T00:00:00Z" }],
+        reviews: [
+          {
+            login: "bob",
+            typename: "User",
+            state: "APPROVED",
+            submittedAt: "2026-08-03T00:00:00Z",
+          },
+        ],
       }),
     ]);
     expect(e.state).toBe("author");
@@ -186,7 +209,14 @@ describe("computeReviewQueue", () => {
       mkPr({
         reviewDecision: "APPROVED",
         lastCommitAt: "2026-08-05T00:00:00Z",
-        reviews: [{ login: "bob", typename: "User", state: "APPROVED", submittedAt: "2026-08-03T00:00:00Z" }],
+        reviews: [
+          {
+            login: "bob",
+            typename: "User",
+            state: "APPROVED",
+            submittedAt: "2026-08-03T00:00:00Z",
+          },
+        ],
       }),
     ]);
     expect(e.state).toBe("author");
@@ -197,7 +227,14 @@ describe("computeReviewQueue", () => {
     const [e] = computeReviewQueue([
       mkPr({
         lastCommitAt: "2026-08-05T00:00:00Z",
-        reviews: [{ login: "bob", typename: "User", state: "COMMENTED", submittedAt: "2026-08-03T00:00:00Z" }],
+        reviews: [
+          {
+            login: "bob",
+            typename: "User",
+            state: "COMMENTED",
+            submittedAt: "2026-08-03T00:00:00Z",
+          },
+        ],
       }),
     ]);
     expect(e.state).toBe("reviewer");
@@ -213,7 +250,14 @@ describe("computeReviewQueue", () => {
   it("a bot review does not count as engagement", () => {
     const [e] = computeReviewQueue([
       mkPr({
-        reviews: [{ login: "github-actions", typename: "Bot", state: "COMMENTED", submittedAt: "2026-08-03T00:00:00Z" }],
+        reviews: [
+          {
+            login: "github-actions",
+            typename: "Bot",
+            state: "COMMENTED",
+            submittedAt: "2026-08-03T00:00:00Z",
+          },
+        ],
       }),
     ]);
     expect(e.state).toBe("none");
@@ -230,11 +274,24 @@ describe("computeReviewQueue", () => {
     const [e] = computeReviewQueue([
       mkPr({
         reviews: [
-          { login: "bob", typename: "User", state: "COMMENTED", submittedAt: "2026-08-02T00:00:00Z" },
-          { login: "carol", typename: "User", state: "APPROVED", submittedAt: "2026-08-04T00:00:00Z" },
+          {
+            login: "bob",
+            typename: "User",
+            state: "COMMENTED",
+            submittedAt: "2026-08-02T00:00:00Z",
+          },
+          {
+            login: "carol",
+            typename: "User",
+            state: "APPROVED",
+            submittedAt: "2026-08-04T00:00:00Z",
+          },
           { login: "ci", typename: "Bot", state: "COMMENTED", submittedAt: "2026-08-05T00:00:00Z" },
         ],
-        requestedReviewers: [{ typename: "User", login: "dave" }, { typename: "Team", login: "cmp-ui" }],
+        requestedReviewers: [
+          { typename: "User", login: "dave" },
+          { typename: "Team", login: "cmp-ui" },
+        ],
       }),
     ]);
     // carol reviewed most recently, then bob, then still-pending dave; no ci, no team
@@ -242,7 +299,10 @@ describe("computeReviewQueue", () => {
   });
 
   it("excludes non-open PRs", () => {
-    const out = computeReviewQueue([mkPr({ state: "merged" }), mkPr({ number: 2, state: "closed" })]);
+    const out = computeReviewQueue([
+      mkPr({ state: "merged" }),
+      mkPr({ number: 2, state: "closed" }),
+    ]);
     expect(out).toHaveLength(0);
   });
 
@@ -294,7 +354,9 @@ function buildReviewers(personReviews: RawReview[], personRequests: RawReviewReq
     .map((r) => r.login);
   const uniqueReviewed = [...new Set(reviewed)];
   const reviewedSet = new Set(uniqueReviewed);
-  const pending = [...new Set(personRequests.map((q) => q.login))].filter((l) => !reviewedSet.has(l));
+  const pending = [...new Set(personRequests.map((q) => q.login))].filter(
+    (l) => !reviewedSet.has(l),
+  );
   return [...uniqueReviewed, ...pending];
 }
 
@@ -389,11 +451,13 @@ Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>"
 Add the GraphQL fields the state machine needs, extract the node mapper + a dedupe helper as pure/testable functions, and add the second `review-requested:` search so PRs the team is assigned to review are included.
 
 **Files:**
+
 - Create: `server/src/services/dashboard/prFetch.ts` (pure: `mapPullRequestNode`, `dedupePRs`)
 - Test: `server/src/services/dashboard/prFetch.test.ts`
 - Modify: `server/src/routes/teams.ts` (enrich `MEMBER_PRS_QUERY` at line 151; rewrite `fetchMemberPRs` at line 175 to use the helpers + run both searches)
 
 **Interfaces:**
+
 - Consumes: `RawPR`, `RawReview`, `RawReviewRequest` from Task 1.
 - Produces:
   - `mapPullRequestNode(n: any, fallbackLogin: string): RawPR`
@@ -422,11 +486,25 @@ const node = {
   reviewDecision: "CHANGES_REQUESTED",
   author: { login: "carol" },
   repository: { nameWithOwner: "org/repo" },
-  commits: { nodes: [{ commit: { committedDate: "2026-08-03T00:00:00Z", statusCheckRollup: { state: "FAILURE" } } }] },
+  commits: {
+    nodes: [
+      {
+        commit: { committedDate: "2026-08-03T00:00:00Z", statusCheckRollup: { state: "FAILURE" } },
+      },
+    ],
+  },
   reviews: {
     nodes: [
-      { author: { login: "bob", __typename: "User" }, state: "CHANGES_REQUESTED", submittedAt: "2026-08-02T00:00:00Z" },
-      { author: { login: "ci", __typename: "Bot" }, state: "COMMENTED", submittedAt: "2026-08-02T06:00:00Z" },
+      {
+        author: { login: "bob", __typename: "User" },
+        state: "CHANGES_REQUESTED",
+        submittedAt: "2026-08-02T00:00:00Z",
+      },
+      {
+        author: { login: "ci", __typename: "Bot" },
+        state: "COMMENTED",
+        submittedAt: "2026-08-02T06:00:00Z",
+      },
     ],
   },
   reviewRequests: {
@@ -452,7 +530,12 @@ describe("mapPullRequestNode", () => {
     expect(pr.checks_status).toBe("FAILURE");
     // structured reviews carry typename
     expect(pr.reviews).toEqual([
-      { login: "bob", typename: "User", state: "CHANGES_REQUESTED", submittedAt: "2026-08-02T00:00:00Z" },
+      {
+        login: "bob",
+        typename: "User",
+        state: "CHANGES_REQUESTED",
+        submittedAt: "2026-08-02T00:00:00Z",
+      },
       { login: "ci", typename: "Bot", state: "COMMENTED", submittedAt: "2026-08-02T06:00:00Z" },
     ]);
     expect(pr.requestedReviewers).toEqual([
@@ -473,7 +556,16 @@ describe("mapPullRequestNode", () => {
 
 describe("dedupePRs", () => {
   it("unions by repo#number, keeping the first occurrence, incl. external-author PRs", () => {
-    const a: RawPR = { number: 1, title: "t", repo_full_name: "org/repo", html_url: "u", state: "open", checks_status: null, author: "alice", created_at: "2026-08-01T00:00:00Z" };
+    const a: RawPR = {
+      number: 1,
+      title: "t",
+      repo_full_name: "org/repo",
+      html_url: "u",
+      state: "open",
+      checks_status: null,
+      author: "alice",
+      created_at: "2026-08-01T00:00:00Z",
+    };
     const dup: RawPR = { ...a, title: "dup-should-be-dropped" };
     const external: RawPR = { ...a, number: 2, author: "outsider" };
     const out = dedupePRs([a, dup, external]);
@@ -663,9 +755,11 @@ Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>"
 Expose the queue on the API payload the frontend already consumes.
 
 **Files:**
+
 - Modify: `server/src/routes/teams.ts` (import `computeReviewQueue`; add field to the `res.json` at line 437)
 
 **Interfaces:**
+
 - Consumes: `computeReviewQueue` (Task 1), the `prs` array already built at `teams.ts:388`.
 - Produces: `reviewQueue: ReviewQueueEntry[]` on the dashboard JSON response.
 
@@ -708,6 +802,7 @@ Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>"
 Mirror the type on the frontend, render the panel in the cockpit tab, and keep the fixture valid.
 
 **Files:**
+
 - Modify: `src/types/teams.ts` (add `ReviewQueueEntry`; add `reviewQueue` to `TeamDashboard` at line 219)
 - Create: `src/views/teams/cockpit/ReviewQueuePanel.tsx`
 - Test: `src/views/teams/cockpit/ReviewQueuePanel.test.tsx`
@@ -715,6 +810,7 @@ Mirror the type on the frontend, render the panel in the cockpit tab, and keep t
 - Modify: `src/views/teams/TeamDashboardView.tsx` (import + render the panel)
 
 **Interfaces:**
+
 - Consumes: `ReviewQueueEntry[]` from `dashboard.reviewQueue`; `openPR(repoFullName, number)` already defined in `TeamDashboardView` (line 162).
 - Produces: `<ReviewQueuePanel entries={ReviewQueueEntry[]} onOpenPR?={(repo, number) => void} />`.
 
@@ -954,9 +1050,9 @@ import { ReviewQueuePanel } from "./cockpit/ReviewQueuePanel";
 Then insert the panel between the PR-flow/hygiene row (closes at line 305) and the Off-board PRs block (opens at line 307):
 
 ```tsx
-              <div className="mb-3">
-                <ReviewQueuePanel entries={dashboard.reviewQueue} onOpenPR={openPR} />
-              </div>
+<div className="mb-3">
+  <ReviewQueuePanel entries={dashboard.reviewQueue} onOpenPR={openPR} />
+</div>
 ```
 
 - [ ] **Step 8: Verify frontend typecheck + full suites**

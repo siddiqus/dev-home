@@ -28,12 +28,14 @@
 ### Task 1: Jira passthrough proxy core
 
 **Files:**
+
 - Create: `proxy/core.ts`
 - Test: `proxy/core.test.ts`
 - Modify: `vitest.config.ts` (add a `proxy` project, node environment)
 - Modify: `tsconfig.json` (`include` add `"proxy"`), `eslint.config.js` (lint `proxy/**/*.ts`), `package.json` `lint`/`lint:fix` scripts (add `proxy/`)
 
 **Interfaces:**
+
 - Produces: `export interface ProxyEnv { ALLOWED_ORIGINS?: string; JIRA_ALLOWED_HOSTS?: string }`, `export const PROXY_PREFIX = "/jira-proxy"`, `export function normalizeJiraBaseUrl(raw: string | null, env: ProxyEnv): string | null`, `export async function handle(request: Request, env?: ProxyEnv, fetchImpl?: typeof fetch): Promise<Response>`.
 
 - [ ] **Step 1: Add the vitest project.** In `vitest.config.ts` `test.projects`, add:
@@ -62,6 +64,7 @@ function req(path: string, init: RequestInit & { headers?: Record<string, string
 ```
 
 Cover, each as its own `it`:
+
 1. `POST /rest/api/3/search/jql` → forwards to `https://acme.atlassian.net/rest/api/3/search/jql`, method POST, body forwarded, status 200, body `{"ok":true}`.
 2. Query string forwarded unchanged: `GET /rest/agile/1.0/board?type=scrum&name=x` → upstream URL ends with `?type=scrum&name=x`.
 3. Every allowed GET path returns upstream status: `/rest/api/3/issue/CCP-123/comment`, `/rest/api/3/user/search`, `/rest/api/2/user/search`, `/rest/api/3/filter/my`, `/rest/agile/1.0/board`, `/rest/agile/1.0/board/12/sprint`, `/rest/agile/1.0/board/12/sprint/34/issue`.
@@ -243,10 +246,12 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 2: Browser HTTP layer (credentials, errors, GitHub + Jira clients)
 
 **Files:**
+
 - Create: `src/api/http/errors.ts`, `src/api/http/credentials.ts`, `src/api/http/github.ts`, `src/api/http/jira.ts`, `src/vite-env.d.ts`
 - Test: `src/api/http/errors.test.ts`, `src/api/http/clients.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `class ApiError extends Error { status: number; response: { status: number; data: { error: string } } }` with `constructor(status: number, message: string)`
   - `toApiError(err: unknown): ApiError`
@@ -266,10 +271,12 @@ declare const __APP_VERSION__: string;
 - [ ] **Step 2: Write failing tests.**
 
 `errors.test.ts`:
+
 - `new ApiError(404, "nope")` has `message "nope"`, `status 404`, `response.data.error "nope"`, `instanceof Error`.
 - `toApiError` picks, in order: `response.data.error` → `response.data.errorMessages[0]` → `response.data.message` → `err.message`; status from `response.status`; status `0` when there is no response; returns the same instance when given an `ApiError`.
 
 `clients.test.ts` (set `localStorage` settings via `saveSettings` from `src/services/config`; set `axios.defaults.adapter = vi.fn(async (config) => ({ data: {...}, status: 200, statusText: "OK", headers: {}, config }))`; restore in `afterEach`):
+
 - `requireSettings()` throws `ApiError` status 401 when unconfigured.
 - `githubRest().get("/user")`: adapter config has `baseURL "https://api.github.com"`, `Authorization "Bearer <token>"`, `Accept "application/vnd.github+json"`.
 - `githubGraphql("query{viewer{login}}", {a:1})` posts `{query, variables}` to `https://api.github.com/graphql` and returns `data.data`; when response has `errors: [{message:"x"},{message:"y"}]` it throws an Error with message `GitHub GraphQL error: x; y` and `graphqlErrors` property.
@@ -438,12 +445,14 @@ export const jiraAgileClient = () => createJiraClient("/rest/agile/1.0");
 ### Task 3: Port GitHub logic to the browser; remove job logs
 
 **Files:**
+
 - Create: `src/api/github/` — split `server/src/routes/github.ts` into focused modules, e.g. `queries.ts` (GraphQL strings + `PR_CHECKS_ROLLUP`), `mapping.ts` (`mapCheckContext`, `deriveReviewStatus`, `deriveYourTurn`, `countUnresolvedThreads`, `mapGraphQLPr`, `extractOwnPRComments`, `isBot`, date helpers), `requiredContexts.ts` (cache + `getRequiredContexts` + `mapOpenPrsWithChecks`), `notifications.ts` (`extractSubjectNumber`, `subjectUrlToHtml`, `fetchAllNotifications`, `filterOpenNotifications`, `fetchCommentsInBatches`), `index.ts` (the exported operations below). Move `server/src/services/githubChecks.ts` + its test to `src/api/github/checks.ts` / `checks.test.ts`.
 - Modify: `src/services/github.ts`, `src/views/teams/MemberSearchRow.tsx`, `src/components/DescriptionModal.tsx` (+ its CSS if log-viewer styles become unused)
 - Delete: `server/src/routes/github.ts`, `server/src/services/githubChecks.ts(+test)`, `app/api/github/**`
 - Test: `src/api/github/index.test.ts` (new), `src/api/github/checks.test.ts` (moved)
 
 **Interfaces:**
+
 - Consumes: `githubRest`, `githubGraphql`, `requireSettings`, `ApiError` from Task 2 (`src/api/http/*`).
 - Produces (all in `src/api/github/index.ts`; return values identical to the old `res.json` payloads):
   - `getPrs(): Promise<{ prs: any[]; pr_comments: any[] }>`
@@ -458,6 +467,7 @@ export const jiraAgileClient = () => createJiraClient("/rest/agile/1.0");
   - `clearRequiredContextsCache(): void`
 
 Conversion rules (apply mechanically to every handler):
+
 - `export async function getX(req, res)` → `export async function getX(args)`; `req.query.foo` / `req.params.foo` → `args.foo` (keep the existing trimming/defaulting logic).
 - `res.json(value)` → `return value`.
 - `res.status(n).json({ error: msg })` → `throw new ApiError(n, msg)`. In `getPrDetail`, the existing try/catch that maps errors to a status must become: not found → `throw new ApiError(404, "Pull request not found")`; other errors rethrow via `toApiError`.
@@ -473,7 +483,7 @@ Conversion rules (apply mechanically to every handler):
   - `getPrDetail` with a GraphQL response whose repository/pullRequest is null throws `ApiError` status 404 message `Pull request not found`.
   - `getReviews()` returns `reviews` with `viewer_engaged` set for PRs also present in the reviewed-by/commenter searches (feed three canned search responses by inspecting `variables.query`).
   - Unconfigured settings → `getPrs()` rejects with `ApiError` 401.
-  Run `yarn vitest run src/api/github` → FAIL.
+    Run `yarn vitest run src/api/github` → FAIL.
 
 - [ ] **Step 2: Move and convert** the code as described. Move `githubChecks.test.ts` alongside, fixing imports. Keep function bodies and comments otherwise unchanged.
 
@@ -494,12 +504,14 @@ Conversion rules (apply mechanically to every handler):
 ### Task 4: Port Jira logic to the browser
 
 **Files:**
+
 - Create: `src/api/jira/adf.ts` (moved from `server/src/utils/adf.ts`), `src/api/jira/issues.ts` (from `routes/jira.ts`), `src/api/jira/filters.ts` (from `routes/jiraFilters.ts`), `src/api/jira/teams.ts` (from `routes/teamsJira.ts`), `src/api/jira/index.ts` (re-exports)
 - Modify: `src/services/jira.ts`, `src/services/jiraFilters.ts`, `src/services/teams.ts` (`searchJiraUsers`, `searchJiraBoards`, `fetchBoardSprints`)
 - Delete: `server/src/routes/jira.ts`, `server/src/routes/jiraFilters.ts`, `server/src/routes/teamsJira.ts`, `app/api/jira/**`, `app/api/jira-filters/**`, `app/api/teams-jira/**`. Keep `server/src/utils/adf.ts` only if `server/src/routes/teams.ts` still imports it (it moves in Task 5); otherwise delete it.
 - Test: `src/api/jira/index.test.ts`, plus an `adf.test.ts` if one exists on the server side (move it).
 
 **Interfaces:**
+
 - Consumes: `jiraClient`, `jiraClientV2`, `jiraAgileClient`, `requireSettings`, `ApiError` from Task 2.
 - Produces (return values identical to old `res.json` payloads):
   - `getIssues(): Promise<{ issues: JiraIssue-shaped[] }>`
@@ -512,7 +524,7 @@ Conversion rules (apply mechanically to every handler):
   - `getBoardSprints(args: { id: number }): Promise<{ sprints: any[] }>` (throws `ApiError(400, "invalid board id")` for NaN)
   - `adfToMarkdown(node: any): string`
 
-Conversion rules: same as Task 3. Additionally in `searchUsers`, the raw `axios.get(\`${config.jiraBaseUrl}/rest/api/2/user/search\`, ...)` with `Buffer` credentials becomes `jiraClientV2().get("/user/search", { params: { username: q, maxResults: 20 } })` (keep the `.catch(() => [])`). No `Buffer` anywhere in `src/`. Keep the `console.error` in mentions but it must not print headers.
+Conversion rules: same as Task 3. Additionally in `searchUsers`, the raw `axios.get(\`${config.jiraBaseUrl}/rest/api/2/user/search\`, ...)`with`Buffer`credentials becomes`jiraClientV2().get("/user/search", { params: { username: q, maxResults: 20 } })`(keep the`.catch(() => [])`). No `Buffer`anywhere in`src/`. Keep the `console.error` in mentions but it must not print headers.
 
 - [ ] **Step 1: Write failing tests** (`src/api/jira/index.test.ts`, mocking `axios.defaults.adapter`):
   - `getIssues()` posts to `/jira-proxy/rest/api/3/search/jql` with the existing JQL (`assignee = currentUser() AND resolution = Unresolved ...`) and maps an issue to the documented shape.
@@ -521,7 +533,7 @@ Conversion rules: same as Task 3. Additionally in `searchUsers`, the raw `axios.
   - `postJqlSearch({ jql: "  " })` rejects `ApiError` 400 `jql is required`.
   - `searchUsers({ q: "a@b.com" })` calls both `/rest/api/3/user/search?query=` and `/rest/api/2/user/search?username=` through the proxy and dedupes by `accountId`; a v2 failure still returns v3 results.
   - `getBoardSprints({ id: NaN })` rejects `ApiError` 400.
-  Run → FAIL.
+    Run → FAIL.
 
 - [ ] **Step 2: Move and convert** the code.
 
@@ -538,12 +550,14 @@ Conversion rules: same as Task 3. Additionally in `searchUsers`, the raw `axios.
 ### Task 5: Port the team dashboard aggregation to the browser
 
 **Files:**
+
 - Create: `src/api/teams/dashboard.ts` (from `server/src/routes/teams.ts`), `src/api/teams/aggregation.ts` (from `server/src/services/teamAggregation.ts`), `src/api/teams/cockpit/*.ts` (from `server/src/services/dashboard/*.ts`, tests moved alongside)
 - Move: `server/src/routes/teams.test.ts` → `src/api/teams/dashboard.test.ts`
 - Modify: `src/services/teams.ts` (`fetchTeamDashboard`), `src/services/teams.test.ts`
 - Delete: the moved server files and `app/api/teams/**`; if `server/src/utils/adf.ts` still exists, delete it now
 
 **Interfaces:**
+
 - Consumes: `jiraClient`, `jiraAgileClient`, `githubGraphql`, `ApiError` (Task 2); `adfToMarkdown` (Task 4) if used.
 - Produces: `postTeamDashboard(args: { team: {...}; members: RosterEntry[]; sprintId?: number | null }): Promise<<exactly the old res.json payload>>` (throws `ApiError(400, "team and members are required")` on bad input); `mapAgileIssues` stays exported.
 
@@ -561,11 +575,13 @@ Conversion rules as in Task 3. Fix relative imports: `aggregation.ts` imports fr
 ### Task 6: Switch from Next.js to Vite; Node server; delete server/
 
 **Files:**
+
 - Create: `index.html`, `src/main.tsx`, `vite.config.ts`, `proxy/nodeAdapter.ts`, `proxy/node.ts`, `proxy/securityHeaders.ts`, `proxy/node.test.ts`, `Dockerfile`, `.dockerignore`, `public/_headers`
 - Modify: `package.json`, `tsconfig.json`, `eslint.config.js`, `vitest.config.ts`, `.gitignore`, `src/services/config.ts` (+ `config.test.ts`), `src/hooks/useConfig.ts`, `src/views/settings/BackendStatusCard.tsx`, `src/App.tsx` (version label)
 - Delete: `app/`, `server/` (entire directory), `next.config.ts`, `next-env.d.ts`
 
 **Interfaces:**
+
 - Consumes: `handle`, `ProxyEnv`, `PROXY_PREFIX` (Task 1); `JIRA_PROXY_BASE` (Task 2).
 - Produces: `toWebRequest(req: IncomingMessage, origin: string): Request`, `sendWebResponse(res: ServerResponse, response: Response): Promise<void>` in `proxy/nodeAdapter.ts`; `SECURITY_HEADERS: Record<string, string>` in `proxy/securityHeaders.ts`; `createServer(opts: { distDir: string; env: ProxyEnv }): http.Server` exported from `proxy/node.ts`; `checkBackendHealth()` now hits `${JIRA_PROXY_BASE}/health`; global `__APP_VERSION__`.
 
@@ -639,7 +655,7 @@ export async function sendWebResponse(res: ServerResponse, response: Response): 
 ```
 
 - [ ] **Step 4: `proxy/node.ts`** — `createServer({ distDir, env })` returns an `http.Server` that:
-  - routes `/jira-proxy/*` to `handle(toWebRequest(req, \`http://${req.headers.host}\`), env)` then `sendWebResponse` (wrap in try/catch → 500 `{"error":"Internal error"}`, no logging of headers);
+  - routes `/jira-proxy/*` to `handle(toWebRequest(req, \`http://${req.headers.host}\`), env)`then`sendWebResponse`(wrap in try/catch → 500`{"error":"Internal error"}`, no logging of headers);
   - otherwise serves static files from `distDir` (resolve the path, reject anything escaping `distDir` with 404, set `Content-Type` from a small extension map: html, js, css, json, svg, png, ico, woff2, txt, map), falling back to `index.html` for unknown paths without a file extension (SPA), 404 otherwise;
   - sets `SECURITY_HEADERS` on every static response; `Cache-Control: public, max-age=31536000, immutable` for `/assets/*`, `no-cache` for `index.html`.
   - When run as the entry (`import.meta.url === pathToFileURL(process.argv[1]).href`), listens on `Number(process.env.PORT) || 3000`, with `distDir` = `path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../dist")` and env from `process.env.ALLOWED_ORIGINS` / `process.env.JIRA_ALLOWED_HOSTS`, and logs one line `Dev Home listening on http://localhost:<port>`.
@@ -714,7 +730,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
 
 `tsconfig.json`: `"jsx": "react-jsx"`, remove the `next` plugin and `@server/*` path, `include: ["src", "shared", "proxy", "vite.config.ts", "vitest.config.ts"]`, add `"types": ["vite/client", "node"]` if needed for typecheck. `eslint.config.js`: file globs `src/**`, `proxy/**`; ignores add `dist-server/**`, drop `.next/**`, `dist-electron/**`. `.gitignore`: add `dist-server/`, remove `.next/` and `out/` lines only if nothing else needs them (keep harmless lines).
 
-- [ ] **Step 8: Health/version.** In `src/services/config.ts`: delete `API_BASE`, `apiClient`, `credentialHeaders` and their tests (nothing else should import them — verify with grep); rewrite `checkBackendHealth()` to `fetch(\`${JIRA_PROXY_BASE}/health\`)` → `{ online: res.ok && body.status === "ok", version: __APP_VERSION__ }`, catching to `{ online: false, version: __APP_VERSION__ }`. `BackendStatusCard.tsx`: relabel the status row to "Jira proxy" (online/offline) and show "Version <x>"; keep props. `App.tsx`: `process.env.NEXT_PUBLIC_APP_VERSION || "dev"` → `__APP_VERSION__`. Update/replace `config.test.ts` cases accordingly (health online/offline via `vi.stubGlobal("fetch", ...)`).
+- [ ] **Step 8: Health/version.** In `src/services/config.ts`: delete `API_BASE`, `apiClient`, `credentialHeaders` and their tests (nothing else should import them — verify with grep); rewrite `checkBackendHealth()` to `fetch(\`${JIRA_PROXY_BASE}/health\`)`→`{ online: res.ok && body.status === "ok", version: **APP_VERSION** }`, catching to `{ online: false, version: **APP_VERSION** }`. `BackendStatusCard.tsx`: relabel the status row to "Jira proxy" (online/offline) and show "Version <x>"; keep props. `App.tsx`: `process.env.NEXT_PUBLIC_APP_VERSION || "dev"`→`**APP_VERSION**`. Update/replace `config.test.ts`cases accordingly (health online/offline via`vi.stubGlobal("fetch", ...)`).
 
 - [ ] **Step 9: Delete** `app/`, `server/`, `next.config.ts`, `next-env.d.ts`, `tsconfig.tsbuildinfo` if tracked. `grep -rn "next/\|@server\|NEXT_PUBLIC\|nextHandler" src proxy shared *.ts *.json` → no hits (package.json `name` etc. fine).
 
@@ -748,10 +764,12 @@ CMD ["node", "dist-server/server.mjs"]
 ### Task 7: Cloudflare Worker entry and deployment docs
 
 **Files:**
+
 - Create: `proxy/worker.ts`, `wrangler.jsonc`, `proxy/worker.test.ts`
 - Modify: `package.json` (add `wrangler` devDependency and `deploy:cf` script), `docs/deploy.md` (rewrite), `README.md` (run/deploy section only)
 
 **Interfaces:**
+
 - Consumes: `handle`, `ProxyEnv` (Task 1).
 
 - [ ] **Step 1: `proxy/worker.ts`:**
@@ -783,9 +801,9 @@ export default {
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/jira-proxy/*"]
+    "run_worker_first": ["/jira-proxy/*"],
   },
-  "observability": { "enabled": false }
+  "observability": { "enabled": false },
 }
 ```
 
@@ -800,7 +818,7 @@ export default {
   6. **Environment variables** table (`ALLOWED_ORIGINS`, `JIRA_ALLOWED_HOSTS`, `PORT`, build-time `VITE_JIRA_PROXY_URL`).
   7. **Post-deployment** — open the app, Settings, enter credentials; check "Jira proxy: online" in Settings; `curl https://<host>/jira-proxy/health`.
   8. **Migrating data from the desktop app** — keep the existing section content about `scripts/export-sqlite.mjs` if it lives in README/docs (move it here if it was in the old deploy doc; don't lose it).
-  Remove all Vercel/OpenNext/Next.js content.
+     Remove all Vercel/OpenNext/Next.js content.
 
 - [ ] **Step 4: README.md** — update only the dev/run/deploy instructions (`yarn dev`, `yarn build`, `yarn start`, link to `docs/deploy.md`); remove Next.js mentions.
 
@@ -813,10 +831,12 @@ export default {
 ### Task 8: API cost reductions
 
 **Files:**
+
 - Modify: `src/api/github/notifications.ts`, `src/api/github/index.ts` (`getGithubMentions`, `getReviews`, `getMergedPrs`, `getOrgPrsMultiRepo`), `src/api/github/queries.ts`, `src/services/github.ts` (`fetchRecentlyMergedPRs`, `fetchOrgPRsMulti`), `src/api/jira/issues.ts` (`getJiraMentions`), `src/hooks/useDashboard.ts`
 - Test: `src/api/github/costs.test.ts`, extend `src/api/jira/index.test.ts`, `src/services/github` tests if present
 
 **Interfaces:**
+
 - Produces: `buildMergedPrsQuery(args: { scope: "user" | "org"; username: string; org: string; authors: string[]; repos: string[]; since: string }): string | null` and `buildOrgPrsQuery(args: { org: string; authors: string[]; repos: string[] }): string` (exported from `src/api/github/index.ts` for testing); `getMergedPrs(args: { scope?: "user" | "org"; authors?: string[]; repos?: string[] })` (arrays replace the single `author`/`repo`); `resetMentionsCache(): void`.
 
 - [ ] **Step 1: Write failing tests** for each item below, then implement it. Run `yarn vitest run src/api` between items.
@@ -835,6 +855,7 @@ export default {
 ### Task 9: Notification permission via user gesture
 
 **Files:**
+
 - Modify: `src/hooks/useReminderScheduler.ts`, `src/hooks/useReminderScheduler.test.ts`
 - Create: `src/views/settings/NotificationsCard.tsx`, `src/views/settings/NotificationsCard.test.tsx`
 - Modify: the Settings view that renders `BackendStatusCard` (add the new card next to it)

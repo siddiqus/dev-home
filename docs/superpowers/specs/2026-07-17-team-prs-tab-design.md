@@ -91,7 +91,7 @@ work exactly as in Org PRs.
 
 - **New:** `src/views/teams/TeamPRsTab.tsx` — the tab component.
 - **New:** `src/views/teams/teamPrsFilters.ts` — `effectiveAuthors(roster,
-  selected)` pure helper.
+selected)` pure helper.
 - **New:** `src/views/teams/teamPrsFilters.test.ts` — unit tests for the helper.
 - **Edit:** `src/views/teams/TeamDashboardView.tsx` — tab bar, conditional
   rendering, move sprint dropdown into Sprint tab, accept + pass through the

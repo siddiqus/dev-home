@@ -12,19 +12,19 @@ plus `deck-layouts.html` and `deck-hybrid.html`, the earlier rounds.
 ## 1. Why
 
 Workday v1's Focus mode ("Lock in") was meant to make 15+ parallel PRs
-manageable. In practice it makes the engineer feel *more* scattered than the
+manageable. In practice it makes the engineer feel _more_ scattered than the
 workflow it was meant to replace, which was switching between terminal windows
 and picking whichever one caught their eye.
 
 The causes we found:
 
-| # | Problem | What it feels like |
-|---|---|---|
-| 1 | **No clear "next."** Items are sorted into tiers (Ship / Unblock yourself / Unblock others), not into a path through the work | "I have to re-decide the order every time I look" |
-| 2 | **Stale and already-handled items.** Rows only clear when GitHub state changes | "I pushed the fix / handed it to Claude, and it still says *Fix CI*" |
-| 3 | **Can't see what's new.** "3 unresolved threads" never says whether anything changed | "Which PRs have new comments since I last checked?" |
-| 4 | **Intent isn't captured.** The real next step ("ask Claude about X") lives only in your head | "The list doesn't know what I'm actually doing" |
-| 5 | **The list moves under you.** Each refresh re-ranks rows | "I go back to see what updated and lose the row I was working on" |
+| #   | Problem                                                                                                                       | What it feels like                                                   |
+| --- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| 1   | **No clear "next."** Items are sorted into tiers (Ship / Unblock yourself / Unblock others), not into a path through the work | "I have to re-decide the order every time I look"                    |
+| 2   | **Stale and already-handled items.** Rows only clear when GitHub state changes                                                | "I pushed the fix / handed it to Claude, and it still says _Fix CI_" |
+| 3   | **Can't see what's new.** "3 unresolved threads" never says whether anything changed                                          | "Which PRs have new comments since I last checked?"                  |
+| 4   | **Intent isn't captured.** The real next step ("ask Claude about X") lives only in your head                                  | "The list doesn't know what I'm actually doing"                      |
+| 5   | **The list moves under you.** Each refresh re-ranks rows                                                                      | "I go back to see what updated and lose the row I was working on"    |
 
 Why terminals worked better:
 
@@ -130,7 +130,7 @@ A **tab is a Jira ticket.** It holds:
 A PR with no ticket key becomes its **own tab** (`ticketId = pr:<html_url>`),
 labelled with `repo#number` and the PR title.
 
-A ticket with my PRs *and* someone else's PR that I'm reviewing is **one tab**.
+A ticket with my PRs _and_ someone else's PR that I'm reviewing is **one tab**.
 Rows for PRs I'm reviewing are marked `review` and show the author.
 
 The tab label is the ticket summary from Jira, falling back to the first PR's
@@ -140,11 +140,11 @@ title with the key stripped (`titleWithoutKey`).
 
 Three groups, top to bottom:
 
-| Group | Contents | Order |
-|---|---|---|
-| **▶ Current** | Tickets with at least one current item | Order you marked them (newest at the bottom) |
-| **Open** | Everything else that's open | **Arrival order**: when the ticket first appeared in the deck. New tickets go at the end |
-| **Closed · N** (folded by default) | Tabs you closed | Most recently closed first |
+| Group                              | Contents                               | Order                                                                                    |
+| ---------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------- |
+| **▶ Current**                      | Tickets with at least one current item | Order you marked them (newest at the bottom)                                             |
+| **Open**                           | Everything else that's open            | **Arrival order**: when the ticket first appeared in the deck. New tickets go at the end |
+| **Closed · N** (folded by default) | Tabs you closed                        | Most recently closed first                                                               |
 
 Each rail row has:
 
@@ -157,7 +157,7 @@ Each rail row has:
 - **Key** (mono, accent colour), shortened to the number when every ticket in
   the deck shares one project prefix. Otherwise the full key.
 - **Title**, truncated with an ellipsis. The full title is in a tooltip.
-- **`review` chip**: shown when *every* PR on the tab is one I'm reviewing.
+- **`review` chip**: shown when _every_ PR on the tab is one I'm reviewing.
 - **Status line**: the PR that needs me most and its headline signal, plus
   "N new comments" if there are any unseen. "No PR yet" for PR-less tickets.
 - **Activity dot** (blue): at least one PR on the tab has unseen activity.
@@ -187,6 +187,7 @@ CCP-412  Move asset sync to a queue                       [In Progress]
 ```
 
 **Header**
+
 - Ticket key (clicking opens the Jira drawer), summary, and Jira status pill.
   An off-sprint ticket also gets the dashed **Off-sprint** pill from v1.
 - Sub-line: `N PRs · N current · updated <relative>`, using the newest PR's
@@ -197,6 +198,7 @@ CCP-412  Move asset sync to a queue                       [In Progress]
 (5.5), then newest first.
 
 Each row has:
+
 - the ▶ current marker (amber; the row gets an amber border and tint),
 - `#number` and the title (key stripped), plus the author when it isn't mine,
 - **signal chips** (5.5), at most four, with "+N" and a tooltip for the rest,
@@ -210,7 +212,7 @@ apply to it. When a card opens, the first current PR is selected. If there's
 none, the top row is.
 
 A "No PR yet" ticket shows the header, the Jira status, and a single line,
-"No PR yet". Space marks the *ticket* current.
+"No PR yet". Space marks the _ticket_ current.
 
 **Peeking cards.** The two ghosts behind the card are decorative. Going → plays
 a short slide (≤150ms, disabled when `prefers-reduced-motion` is set).
@@ -222,27 +224,27 @@ Signals reuse v1's rules (`ACTIONABLE_REASONS` / `selfNeeds`, `myPRState`,
 
 **My PRs**
 
-| Signal chip | Tone | Rule |
-|---|---|---|
-| ✗ CI failing: `lint + unit` | danger | `ciFailing(pr)`. Check names from `failingChecks` |
-| ✗ Conflict with `<base>` | danger | `pr.has_conflict` |
-| ✗ Changes requested (· N threads) | danger | `review_status === "CHANGES_REQUESTED"` |
-| N open threads | warning | `unresolved_thread_count > 0` (when not already folded into Changes requested) |
-| No reviewer | warning | `noReviewer(pr)`, non-draft |
-| ✓ Ready to merge | success | `readyToMerge(pr)` |
-| ✓ Approved · `<who>` | success | approved but not ready (CI pending, etc.) |
-| In merge queue | purple | `pr.in_merge_queue` |
-| ⏳ Waiting on `<reviewers>` · age | neutral | requested reviewers, nothing above applies |
-| Draft | neutral | `pr.draft` (review signals are suppressed) |
-| CI ✓ / CI … | neutral | shown as context alongside the above, never on its own |
+| Signal chip                       | Tone    | Rule                                                                           |
+| --------------------------------- | ------- | ------------------------------------------------------------------------------ |
+| ✗ CI failing: `lint + unit`       | danger  | `ciFailing(pr)`. Check names from `failingChecks`                              |
+| ✗ Conflict with `<base>`          | danger  | `pr.has_conflict`                                                              |
+| ✗ Changes requested (· N threads) | danger  | `review_status === "CHANGES_REQUESTED"`                                        |
+| N open threads                    | warning | `unresolved_thread_count > 0` (when not already folded into Changes requested) |
+| No reviewer                       | warning | `noReviewer(pr)`, non-draft                                                    |
+| ✓ Ready to merge                  | success | `readyToMerge(pr)`                                                             |
+| ✓ Approved · `<who>`              | success | approved but not ready (CI pending, etc.)                                      |
+| In merge queue                    | purple  | `pr.in_merge_queue`                                                            |
+| ⏳ Waiting on `<reviewers>` · age | neutral | requested reviewers, nothing above applies                                     |
+| Draft                             | neutral | `pr.draft` (review signals are suppressed)                                     |
+| CI ✓ / CI …                       | neutral | shown as context alongside the above, never on its own                         |
 
 **PRs I'm reviewing**
 
-| Signal chip | Tone | Rule |
-|---|---|---|
-| Re-requested by `<author>` | warning | requested and `viewer_engaged` |
+| Signal chip                   | Tone    | Rule                                                           |
+| ----------------------------- | ------- | -------------------------------------------------------------- |
+| Re-requested by `<author>`    | warning | requested and `viewer_engaged`                                 |
 | New commits since your review | warning | `new_commits_since_review` and my latest review isn't APPROVED |
-| Review requested · +A −D | info | requested, not engaged. Includes diff size |
+| Review requested · +A −D      | info    | requested, not engaged. Includes diff size                     |
 
 **"Needs me" priority** (for the rail status line, PR order on the card, and
 the ticket stripe):
@@ -271,7 +273,7 @@ Ties go to the PR with unseen activity, then the newest.
 
 ### 5.7 Moving through the deck
 
-- **→ / ←**: next or previous ticket in *rail order* (Current, then Open).
+- **→ / ←**: next or previous ticket in _rail order_ (Current, then Open).
   Wraps around. Skips Closed. Skipping is pure navigation; it changes nothing.
 - **n**: the next ticket (in rail order, after the selected one) with unseen
   activity. If there's none, a quiet toast says "Nothing new".
@@ -334,6 +336,7 @@ Ties go to the PR with unseen activity, then the newest.
 Opened with ⌘K / Ctrl+K from anywhere on the page. Esc closes it.
 
 **Empty query**
+
 1. **Updated since you looked**: unseen items, newest first, including
    unmatched mentions. ⏎ jumps to the ticket (or opens the mention).
 2. **Commands**: Next updated ticket (`n`), Show only current (`g c`, filters
@@ -341,6 +344,7 @@ Opened with ⌘K / Ctrl+K from anywhere on the page. Esc closes it.
    Standup / Focus (`S` / `F`), Hide or show key hints.
 
 **Typing**
+
 - Fuzzy matches against: ticket key, ticket summary, PR number (`1199`,
   `#1199`, `repo#1199`), PR title, author, requested reviewers, repo name and
   branch name. Closed tabs are included, marked "closed".
@@ -358,39 +362,39 @@ Opened with ⌘K / Ctrl+K from anywhere on the page. Esc closes it.
 **Actions on the selected result** (listed under it, each with its own
 shortcut that works while the palette is open):
 
-| Action | Key |
-|---|---|
-| Jump to card | ⏎ |
+| Action             | Key                                         |
+| ------------------ | ------------------------------------------- |
+| Jump to card       | ⏎                                           |
 | Toggle "I'm on it" | Space (when the query is empty), or ⌘⇧Space |
-| Open PR (modal) | ⌥⏎ |
-| Open on GitHub | ⌘⏎ |
-| Copy branch name | ⌘B |
-| Copy PR link | ⌘L |
-| Add note… | ⌘. |
-| Close / Reopen tab | ⌘⌫ |
-| Mark unread | ⌘U |
+| Open PR (modal)    | ⌥⏎                                          |
+| Open on GitHub     | ⌘⏎                                          |
+| Copy branch name   | ⌘B                                          |
+| Copy PR link       | ⌘L                                          |
+| Add note…          | ⌘.                                          |
+| Close / Reopen tab | ⌘⌫                                          |
+| Mark unread        | ⌘U                                          |
 
 **Tab** cycles focus between results and actions. Footer hints show
 `↑↓ move · ⏎ jump · Tab actions · esc close`.
 
 ### 5.12 Full keyboard map (Focus mode)
 
-| Key | Action |
-|---|---|
-| → / ← | Next / previous ticket |
-| ↑ / ↓ | Next / previous PR on the card |
-| Space | Toggle "I'm on it" on the selected PR or ticket |
-| ⏎ | Open the selected PR in the PR modal |
-| ⌘⏎ | Open the selected PR on GitHub |
-| `.` | Add note to the selected PR |
-| `x` | Close tab |
-| `u` | Mark the selected PR unread |
-| `n` | Next ticket with unseen activity |
-| `g c` | Show only current (toggle) |
-| `r` | Refresh |
-| ⌘K | Finder |
-| `F` / `S` | Focus / Standup mode |
-| `?` | Show the shortcut sheet |
+| Key       | Action                                          |
+| --------- | ----------------------------------------------- |
+| → / ←     | Next / previous ticket                          |
+| ↑ / ↓     | Next / previous PR on the card                  |
+| Space     | Toggle "I'm on it" on the selected PR or ticket |
+| ⏎         | Open the selected PR in the PR modal            |
+| ⌘⏎        | Open the selected PR on GitHub                  |
+| `.`       | Add note to the selected PR                     |
+| `x`       | Close tab                                       |
+| `u`       | Mark the selected PR unread                     |
+| `n`       | Next ticket with unseen activity                |
+| `g c`     | Show only current (toggle)                      |
+| `r`       | Refresh                                         |
+| ⌘K        | Finder                                          |
+| `F` / `S` | Focus / Standup mode                            |
+| `?`       | Show the shortcut sheet                         |
 
 Shortcuts are ignored while typing in an input, textarea or contenteditable,
 and while the PR modal, Jira drawer or note editor is open. They must not
@@ -442,16 +446,16 @@ collide with the app's global ⌘-digit tab shortcuts in `useKeyboardShortcuts`.
 
 ### 6.1 Inputs (no new requests)
 
-| Input | Source | Used for |
-|---|---|---|
-| `openPRs` | `useDashboard` | my PRs |
-| `reviewRequests` (with `viewer_engaged`) | `useDashboard` | requested / re-requested reviews |
-| `reviewingPRs` (with `viewer_review_state`, `new_commits_since_review`) | `useDashboard` | re-review on new commits |
-| `assignedJiraIssues`, `jiraIssues` | `useDashboard` | in-progress tickets, summaries, status, off-sprint |
-| `githubMentions` | `useDashboard` | unseen comment quotes, mentions |
-| `jiraComments` (mentions) | `useDashboard` | ticket mention quotes |
-| `notes` | `useNotes` / `NotesContext` | 📝 notes |
-| `workday` extras | `useWorkdayExtras` | Standup mode only |
+| Input                                                                   | Source                      | Used for                                           |
+| ----------------------------------------------------------------------- | --------------------------- | -------------------------------------------------- |
+| `openPRs`                                                               | `useDashboard`              | my PRs                                             |
+| `reviewRequests` (with `viewer_engaged`)                                | `useDashboard`              | requested / re-requested reviews                   |
+| `reviewingPRs` (with `viewer_review_state`, `new_commits_since_review`) | `useDashboard`              | re-review on new commits                           |
+| `assignedJiraIssues`, `jiraIssues`                                      | `useDashboard`              | in-progress tickets, summaries, status, off-sprint |
+| `githubMentions`                                                        | `useDashboard`              | unseen comment quotes, mentions                    |
+| `jiraComments` (mentions)                                               | `useDashboard`              | ticket mention quotes                              |
+| `notes`                                                                 | `useNotes` / `NotesContext` | 📝 notes                                           |
+| `workday` extras                                                        | `useWorkdayExtras`          | Standup mode only                                  |
 
 WorkdayV2 takes the same props as `WorkdayView` (see `App.tsx`), so it is wired
 the same way and shares the `PAGE_REFRESH.workday` sources.
@@ -500,6 +504,7 @@ interface Signal { label: string; tone: BadgeVariant; detail?: string }
 ```
 
 Steps:
+
 1. Collect PRs: `openPRs` (mine), plus `reviewRequests`, plus the
    `reviewingPRs` that qualify for re-review. De-duplicate by `html_url`, with
    "mine" winning.
@@ -509,7 +514,7 @@ Steps:
    for each PR. Then compute the stripe, status, `reviewOnly` and `unseen` for
    each ticket.
 5. Split into groups using `state.current`, `state.closed` and `state.arrival`,
-   applying the reopen rules (5.9) as a *derived* result. The caller persists
+   applying the reopen rules (5.9) as a _derived_ result. The caller persists
    any resulting state changes (see 6.3).
 
 `buildDeck` never mutates state. It returns `DeckData` plus a `stateUpdates`
@@ -521,15 +526,15 @@ hook applies that patch.
 Stored in localStorage under one versioned key, `dev-home-workday-v2`
 (JSON, `{ v: 1, ... }`):
 
-| Field | Type | Meaning |
-|---|---|---|
-| `arrival` | `Record<ticketId, number>` | Monotonic sequence number from the first time the tab appeared. Never rewritten. Absent tabs are pruned after 30 days |
-| `current` | `string[]` | Ordered ids: `pr:<url>` or `ticket:<KEY>` |
-| `currentTickets` | `string[]` | Ticket ids in the order they entered ▶ Current |
-| `seen` | `Record<prUrl, iso>` | `updated_at` value as of my last look |
-| `closed` | `Record<ticketId, iso>` | Closed at |
-| `selected` | `string \| null` | Last selected ticket id |
-| `seeded` | `boolean` | First-run seeding done (5.8) |
+| Field            | Type                       | Meaning                                                                                                               |
+| ---------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `arrival`        | `Record<ticketId, number>` | Monotonic sequence number from the first time the tab appeared. Never rewritten. Absent tabs are pruned after 30 days |
+| `current`        | `string[]`                 | Ordered ids: `pr:<url>` or `ticket:<KEY>`                                                                             |
+| `currentTickets` | `string[]`                 | Ticket ids in the order they entered ▶ Current                                                                        |
+| `seen`           | `Record<prUrl, iso>`       | `updated_at` value as of my last look                                                                                 |
+| `closed`         | `Record<ticketId, iso>`    | Closed at                                                                                                             |
+| `selected`       | `string \| null`           | Last selected ticket id                                                                                               |
+| `seeded`         | `boolean`                  | First-run seeding done (5.8)                                                                                          |
 
 UI preferences (key hints hidden, "show only current") use the existing
 `usePersistedState` hook with their own keys.
@@ -551,24 +556,25 @@ notes. Index notes by `normalizeNoteRef(reference_id)` (as
 All new code goes in `src/views/workdayV2/`. Imports from `src/views/workday/`
 for shared logic and Standup.
 
-| File | Responsibility |
-|---|---|
-| `WorkdayV2View.tsx` | Shell: header, mode toggle, refresh, shared `PRDetailModal`, toast, keyboard layer. Renders `DeckMode` or v1's `StandupMode` |
-| `DeckMode.tsx` | Rail + stage layout. Owns the selection and the ↑/↓ PR focus |
-| `DeckRail.tsx` | The three groups, rows, the folded Closed group, and the source-error banner |
-| `DeckRailRow.tsx` | One rail row (stripe, key, title, chip, status, dot) |
-| `DeckCard.tsx` | Card header plus PR rows, and the "No PR yet" variant |
-| `DeckPRRow.tsx` | Signals, unseen comment quote, note, current marker, inline note composer |
-| `CommandPalette.tsx` | ⌘K: search, link parsing, results, actions, commands |
-| `buildDeck.ts` | Pure composition (6.2) |
-| `signals.ts` | PR → `Signal[]` and priority, built on v1's `prState` / `prCategories` |
-| `deckSearch.ts` | Fuzzy matching and link/number parsing for ⌘K |
-| `useDeckState.ts` | Persisted personal state (6.3) |
-| `useDeckKeys.ts` | Focus-mode keyboard map (5.12), with the input/modal guards |
-| `useSeenTimer.ts` | The 1.5s visible-dwell rule that marks a card seen |
-| `deck.css` | Styles, using existing tokens |
+| File                 | Responsibility                                                                                                               |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `WorkdayV2View.tsx`  | Shell: header, mode toggle, refresh, shared `PRDetailModal`, toast, keyboard layer. Renders `DeckMode` or v1's `StandupMode` |
+| `DeckMode.tsx`       | Rail + stage layout. Owns the selection and the ↑/↓ PR focus                                                                 |
+| `DeckRail.tsx`       | The three groups, rows, the folded Closed group, and the source-error banner                                                 |
+| `DeckRailRow.tsx`    | One rail row (stripe, key, title, chip, status, dot)                                                                         |
+| `DeckCard.tsx`       | Card header plus PR rows, and the "No PR yet" variant                                                                        |
+| `DeckPRRow.tsx`      | Signals, unseen comment quote, note, current marker, inline note composer                                                    |
+| `CommandPalette.tsx` | ⌘K: search, link parsing, results, actions, commands                                                                         |
+| `buildDeck.ts`       | Pure composition (6.2)                                                                                                       |
+| `signals.ts`         | PR → `Signal[]` and priority, built on v1's `prState` / `prCategories`                                                       |
+| `deckSearch.ts`      | Fuzzy matching and link/number parsing for ⌘K                                                                                |
+| `useDeckState.ts`    | Persisted personal state (6.3)                                                                                               |
+| `useDeckKeys.ts`     | Focus-mode keyboard map (5.12), with the input/modal guards                                                                  |
+| `useSeenTimer.ts`    | The 1.5s visible-dwell rule that marks a card seen                                                                           |
+| `deck.css`           | Styles, using existing tokens                                                                                                |
 
 App wiring:
+
 - `src/config/navTabs.ts`: add `{ key: "workday-v2", label: "Workday V2" }`
   after Workday.
 - `src/App.tsx`: a lazy import plus a render branch with the same props as
@@ -576,6 +582,7 @@ App wiring:
 - `PAGE_REFRESH`: reuse the `workday` sources for `workday-v2`.
 
 Refactors allowed so v1 and v2 share logic (with no behaviour change to v1):
+
 - Export `selfNeeds` and `failingChecks` from `buildFocus.ts`, or move them
   into `prState.ts`.
 - Export `StandupMode`'s required props cleanly if it currently depends on
@@ -604,6 +611,7 @@ Refactors allowed so v1 and v2 share logic (with no behaviour change to v1):
 ## 9. Testing
 
 **Unit (Vitest)**
+
 - `buildDeck.test.ts`:
   - grouping by ticket, including mixed mine/review on one ticket
   - ticketless singletons and "No PR yet" tickets
@@ -632,6 +640,7 @@ Refactors allowed so v1 and v2 share logic (with no behaviour change to v1):
   resets on card change.
 
 **Component (Testing Library)**
+
 - `WorkdayV2View.test.tsx`:
   - the mode toggle and Standup rendering
   - ←/→ wraps and skips Closed
@@ -643,6 +652,7 @@ Refactors allowed so v1 and v2 share logic (with no behaviour change to v1):
 - Regression: v1 Workday tests keep passing unchanged.
 
 **Manual and visual**
+
 - Run the app with real data (`run` skill) and check, in both light and dark
   themes:
   - with 15+ PRs, the rail never reorders on refresh
@@ -664,12 +674,12 @@ Refactors allowed so v1 and v2 share logic (with no behaviour change to v1):
 
 ## 11. Open questions and risks
 
-| Item | Plan |
-|---|---|
-| `updated_at` noise lighting up dots | Measure in daily use. If noisy, compare against the newest non-bot comment, commit or check time |
-| 1.5s dwell might feel too eager or too slow | Make it a constant. Tune after use |
-| Many review requests from other teams flooding the deck | Watch it. A possible later filter: "reviews from my team only" |
-| Tickets with 5+ PRs make a tall card | The card scrolls internally past about 70vh. Revisit if common |
-| localStorage state lost when switching browsers | Accepted (out of scope). The deck reseeds calmly on first run |
-| Project-prefix shortening is ambiguous with multiple projects | Only shorten when every ticket shares one prefix |
-| Browsers may reserve ⌘L / ⌘B / ⌘K in the web build | Check during phase 4. If a browser grabs one, fall back to plain letter keys inside the palette (`b`, `l` when the query is empty) |
+| Item                                                          | Plan                                                                                                                               |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `updated_at` noise lighting up dots                           | Measure in daily use. If noisy, compare against the newest non-bot comment, commit or check time                                   |
+| 1.5s dwell might feel too eager or too slow                   | Make it a constant. Tune after use                                                                                                 |
+| Many review requests from other teams flooding the deck       | Watch it. A possible later filter: "reviews from my team only"                                                                     |
+| Tickets with 5+ PRs make a tall card                          | The card scrolls internally past about 70vh. Revisit if common                                                                     |
+| localStorage state lost when switching browsers               | Accepted (out of scope). The deck reseeds calmly on first run                                                                      |
+| Project-prefix shortening is ambiguous with multiple projects | Only shorten when every ticket shares one prefix                                                                                   |
+| Browsers may reserve ⌘L / ⌘B / ⌘K in the web build            | Check during phase 4. If a browser grabs one, fall back to plain letter keys inside the palette (`b`, `l` when the query is empty) |

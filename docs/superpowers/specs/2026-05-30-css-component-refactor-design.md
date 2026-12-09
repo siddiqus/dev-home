@@ -89,27 +89,34 @@ All hardcoded colors in `index.css` are mapped to CSS custom properties in `styl
 Initial token set:
 
 **Colors — surfaces and borders**
+
 - `--color-bg-app`, `--color-bg-panel`, `--color-bg-elevated`, `--color-bg-hover`, `--color-bg-input`
 - `--color-border`, `--color-border-strong`, `--color-border-subtle`
 
 **Colors — text**
+
 - `--color-text-primary`, `--color-text-secondary`, `--color-text-muted`, `--color-text-link`
 
 **Colors — accent & status**
+
 - `--color-accent`, `--color-accent-hover`
 - `--color-status-success`, `--color-status-warning`, `--color-status-danger`, `--color-status-info`
 - `--color-status-success-bg`, `--color-status-warning-bg`, etc. (translucent backgrounds)
 
 **Spacing**
+
 - `--space-1` (4px) through `--space-8` (32px)
 
 **Radius**
+
 - `--radius-sm`, `--radius-md`, `--radius-lg`, `--radius-pill`
 
 **Shadow**
+
 - `--shadow-sm`, `--shadow-md`, `--shadow-lg`
 
 **Z-index**
+
 - `--z-sticky`, `--z-dropdown`, `--z-modal`, `--z-tooltip`
 
 Tokens are defined on `:root` (dark default — matches current default behavior) and overridden in `[data-theme="light"]`. The existing theme-switching mechanism (`document.documentElement.setAttribute("data-theme", theme)` in `App.tsx:73`) is unchanged.
@@ -120,17 +127,17 @@ The entire "Light Mode Overrides" section (lines 729–1094 of current `index.cs
 
 Each primitive is a small React component (props for content/variant only) with a co-located `.css` file. Class names are prefixed with the component name to avoid collisions (e.g., `.badge-status`, `.card-comment`).
 
-| Primitive       | Replaces (current `index.css` section)         | Notes                                                              |
-| --------------- | ---------------------------------------------- | ------------------------------------------------------------------ |
-| `Card`          | "Cards" (lines 100–116)                        | `variant` prop (default / elevated / interactive)                  |
-| `Badge`         | "Badges" + "Status badge colors" (299–343)     | `variant` prop (success / warning / danger / info / neutral)       |
-| `StatusDot`     | "Status indicator dot" + "Type indicator dots" | `variant` prop, optional label                                     |
-| `Avatar`        | "Avatar" (572–586)                             | Size prop                                                          |
-| `BranchTag`     | "Branch tag" (471–486)                         | Just text + icon                                                   |
-| `SectionHeader` | "Section headers" (702–714)                    | Title + optional action slot                                       |
-| `SeeMoreButton` | "See more button" (679–701)                    | Toggle button                                                      |
-| `CommentCard`   | "Comment card" (652–667)                       | Author, body, timestamp                                            |
-| `EmptyState`    | "Empty state" (556–571)                        | Existing component; gains a co-located CSS file with these styles  |
+| Primitive       | Replaces (current `index.css` section)         | Notes                                                             |
+| --------------- | ---------------------------------------------- | ----------------------------------------------------------------- |
+| `Card`          | "Cards" (lines 100–116)                        | `variant` prop (default / elevated / interactive)                 |
+| `Badge`         | "Badges" + "Status badge colors" (299–343)     | `variant` prop (success / warning / danger / info / neutral)      |
+| `StatusDot`     | "Status indicator dot" + "Type indicator dots" | `variant` prop, optional label                                    |
+| `Avatar`        | "Avatar" (572–586)                             | Size prop                                                         |
+| `BranchTag`     | "Branch tag" (471–486)                         | Just text + icon                                                  |
+| `SectionHeader` | "Section headers" (702–714)                    | Title + optional action slot                                      |
+| `SeeMoreButton` | "See more button" (679–701)                    | Toggle button                                                     |
+| `CommentCard`   | "Comment card" (652–667)                       | Author, body, timestamp                                           |
+| `EmptyState`    | "Empty state" (556–571)                        | Existing component; gains a co-located CSS file with these styles |
 
 Each primitive's CSS file uses tokens only — no hardcoded colors.
 
@@ -139,12 +146,14 @@ Each primitive's CSS file uses tokens only — no hardcoded colors.
 Each large view becomes a folder under `src/views/`. The top-level view component is now a thin composition; logic and markup move into focused subcomponents.
 
 **`views/summary/`** — split `SummaryView` (482 lines):
+
 - `SummaryView.tsx` — top-level layout, data fetching glue
 - `SummaryItem.tsx` — single row in a summary group
 - `TicketGroupHeader.tsx` — the existing ticket group header pattern
 - `summary.css` — all summary-specific styles (currently in `index.css` lines 594–678)
 
 **`views/kanban/`** — split `KanbanBoard` (443 lines):
+
 - `KanbanBoard.tsx` — board layout + column orchestration
 - `KanbanColumn.tsx` — single column
 - `KanbanCard.tsx` — single card on the board
@@ -154,11 +163,13 @@ Each large view becomes a folder under `src/views/`. The top-level view componen
 **`views/orgPRs/`** — split `OrgPRsView` (409 lines): subcomponents identified during implementation; folder shape identical to above.
 
 **`views/notes/`** — group `PersonalNotes` (238) and `NoteEditorModal` (387):
+
 - `PersonalNotes.tsx`, `NoteEditorModal.tsx`, plus subcomponents found during the split
 - `notes.css` — notes-specific styles (currently `index.css` lines 1095–1332)
 - `tiptap.css` — Tiptap editor styles (currently `index.css` lines 1333–1557), isolated so they only load with the editor in scope
 
 **`views/settings/`** — group `SettingsView` (310):
+
 - `SettingsView.tsx` plus subcomponents
 - `settings.css` — settings-specific styles
 - `formControls.css` — current "Form Controls" section (`index.css` lines 1558–1714)
@@ -190,6 +201,7 @@ B6. **`views/settings/`.** Same pattern; moves Form Controls CSS section.
 B7. **Misc components.** `FindInPage`, `DescriptionModal`, `JiraComments`, `JiraTasks`, `GitHubMentions`, `MentionsView`, `ChecksStatusIcon`, `StatusBadge`, `UpdateBanner`, `ErrorBoundary`, `SearchableDropdown`: add co-located CSS files where any styles still target them in `index.css`.
 
 Each B-agent must:
+
 - Touch only files in their assigned area, plus the lines of `index.css` they are extracting.
 - Use only tokens — no hardcoded colors.
 - Verify their view renders identically in both themes (manual check).
@@ -207,7 +219,7 @@ C5. Remove any dead CSS files / orphaned utility classes.
 
 - **Visual regressions are the primary risk.** Mitigation: each B-agent verifies their view in both themes before reporting done; Phase C does a final pass across every view.
 - **Class-name collisions** across primitive CSS files. Mitigation: every class in a primitive CSS file is prefixed with the component name (e.g. `.badge-status-success`, not `.success`).
-- **Bootstrap interaction.** Bootstrap is imported globally in `main.tsx`. The `bootstrap-overrides.css` file must load *after* Bootstrap to keep specificity working. The aggregator `styles/index.css` enforces import order.
+- **Bootstrap interaction.** Bootstrap is imported globally in `main.tsx`. The `bootstrap-overrides.css` file must load _after_ Bootstrap to keep specificity working. The aggregator `styles/index.css` enforces import order.
 - **Tiptap editor styles** are tightly coupled to the Tiptap DOM. Moving them to `views/notes/tiptap.css` must preserve selector specificity — these are not converted to primitives.
 - **Two existing component CSS files** (`MultiSelectDropdown.css`, `SavedFiltersDropdown.css`) already work. Leave them alone; they validate the target pattern.
 

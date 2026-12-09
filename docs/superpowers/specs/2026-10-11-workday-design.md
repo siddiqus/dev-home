@@ -17,16 +17,16 @@ Mockup: `.superpowers/brainstorm/5861-1791656252/content/workday-v2.html`
 
 ## Decisions
 
-| Topic | Decision |
-|---|---|
-| Use case | Read on screen during standup **and** copy as Slack markdown |
-| Placement | New sidebar tab **Workday** only (no Summary button) |
-| "In sprint" | Ticket is in **any open sprint** (`sprint in openSprints()`); no board config |
-| Off-sprint work | No separate section — woven into the normal sections with a dashed **Off-sprint** label; header filter All / Sprint only / Off-sprint |
-| Off-sprint window | Off-sprint *not-started* tickets limited to those updated in the **last 60 days** |
-| Weekend | Configurable in Settings, **default Friday + Saturday** |
-| Data approach | **A** — compose client-side from existing dashboard sources + one new lazy `workday` source |
-| Notes | Real notes in the existing notes store, new note type **`standup`**, shown everywhere with a "Standup" badge |
+| Topic             | Decision                                                                                                                              |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Use case          | Read on screen during standup **and** copy as Slack markdown                                                                          |
+| Placement         | New sidebar tab **Workday** only (no Summary button)                                                                                  |
+| "In sprint"       | Ticket is in **any open sprint** (`sprint in openSprints()`); no board config                                                         |
+| Off-sprint work   | No separate section — woven into the normal sections with a dashed **Off-sprint** label; header filter All / Sprint only / Off-sprint |
+| Off-sprint window | Off-sprint _not-started_ tickets limited to those updated in the **last 60 days**                                                     |
+| Weekend           | Configurable in Settings, **default Friday + Saturday**                                                                               |
+| Data approach     | **A** — compose client-side from existing dashboard sources + one new lazy `workday` source                                           |
+| Notes             | Real notes in the existing notes store, new note type **`standup`**, shown everywhere with a "Standup" badge                          |
 
 ## Page layout
 
@@ -47,13 +47,13 @@ appear (ticket group header, row, Blockers/Waiting rows). Rules:
   unknown).
 - PRs inherit the indicator from their ticket.
 - The sprint filter hides/shows rows by this flag; **N** counts distinct
-  off-sprint tickets on the page. With *Sprint only*, PRs with no ticket stay
+  off-sprint tickets on the page. With _Sprint only_, PRs with no ticket stay
   visible.
 
 Sections, top to bottom:
 
-1. **Done since last workday** — lookback toggle: *Last workday* (default) /
-   *3 days* / *7 days* (persisted in localStorage). Rows, newest first:
+1. **Done since last workday** — lookback toggle: _Last workday_ (default) /
+   _3 days_ / _7 days_ (persisted in localStorage). Rows, newest first:
    - my PRs merged since `since` (pill "Merged");
    - reviews I submitted on others' PRs since `since` (latest per PR; pill
      "Approved" / "Changes requested" / "Commented");
@@ -62,12 +62,12 @@ Sections, top to bottom:
    header = ticket key, summary, Jira status, PR count; PR rows nested).
    Contains:
    - my open PRs (`openPRs`), grouped by `ticketKeyOf`;
-   - assigned tickets with status category *indeterminate* (In Progress,
+   - assigned tickets with status category _indeterminate_ (In Progress,
      Code Review, …) that have no open PR of mine — rendered as a group header
      only, with a dashed **"No PR yet"** pill;
    - PRs without a ticket key under a "No ticket" group.
-   Off-sprint in-progress tickets appear here too, with the Off-sprint pill,
-   regardless of age.
+     Off-sprint in-progress tickets appear here too, with the Off-sprint pill,
+     regardless of age.
 3. **Reviewing** — union of `reviewRequests` and `reviewingPRs` (deduped by PR
    URL), grouped by ticket. Rows show author, "review requested" vs "you
    requested changes" (+ "author pushed since" when the head commit is newer
@@ -78,10 +78,10 @@ Sections, top to bottom:
    **Flagged** (`customfield_10021`) set.
 5. **Waiting on others** — my non-draft open PRs awaiting review (with age
    since review requested / opened) and approved-but-unmerged PRs ("your
-   move"); assigned tickets in status *Code Review* show their Jira **Code
+   move"); assigned tickets in status _Code Review_ show their Jira **Code
    Reviewers** (`customfield_10324`, already mapped to
    `JiraIssue.codeReviewers`).
-6. **Assigned, not started** — tickets with status category *new* and no open
+6. **Assigned, not started** — tickets with status category _new_ and no open
    PR of mine. Sprint tickets first (sprint name, story points
    `customfield_10127`); then, under a muted "Off-sprint" divider, off-sprint
    tickets updated in the last 60 days, newest first, showing the first 3 with
@@ -116,7 +116,7 @@ Jira (server-proxied, like all Jira calls):
 1. **Sprint membership** —
    `assignee = currentUser() AND sprint in openSprints() AND statusCategory != Done`;
    fields: `summary, status, customfield_10020 (Sprint), customfield_10127
-   (Story Points), customfield_10021 (Flagged), customfield_10324`.
+(Story Points), customfield_10021 (Flagged), customfield_10324`.
    Returns per key: sprint name (active one), points, status category, flagged.
 2. **Off-sprint tickets** (data for the indicator and routing, not a section) —
    `assignee = currentUser() AND resolution = Unresolved AND (sprint is EMPTY OR sprint not in openSprints()) AND updated >= -60d ORDER BY updated DESC`;
@@ -200,7 +200,7 @@ Pure function `workdayToMarkdown(sections, noteContent) → string`:
 • <each non-empty line of today's standup note>
 ```
 
-- *Yesterday* = section 1. *Today* = sections 2 + 3. *Blockers* = sections
+- _Yesterday_ = section 1. _Today_ = sections 2 + 3. _Blockers_ = sections
   4 + 5 + note lines.
 - Each ticket/PR appears once, at its highest-priority placement:
   Blockers > Today. Empty headings are omitted.

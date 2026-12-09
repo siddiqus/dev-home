@@ -18,7 +18,7 @@ Today the only review-triage signal is `waitingReview` in
 waitingReview = open && !first_review_at && hoursSinceCreation > 24
 ```
 
-This fires only when a PR has *zero* reviews after 24h. It cannot distinguish:
+This fires only when a PR has _zero_ reviews after 24h. It cannot distinguish:
 
 - waiting on the **author** (changes requested / reviewer reviewed / approved-go-merge), vs
 - waiting on the **reviewer** (author pushed, reviewer silent / requested but nobody looked), vs
@@ -30,11 +30,13 @@ per PR and lists open PRs sorted so the most-rotting leads.
 ## Scope
 
 **In:**
+
 - Backend PR enrichment (new GraphQL fields + a second `review-requested:` search).
 - A pure state-machine service producing the per-PR triage state.
 - A Review Queue panel rendered in the cockpit tab.
 
 **Out (explicitly, to avoid creep):**
+
 - Reviewer-load / bottleneck aggregation (who owes how many reviews, in the
   aggregate).
 - An "approved but not merged" row in Needs Attention.
@@ -43,7 +45,7 @@ per PR and lists open PRs sorted so the most-rotting leads.
 
 ## Decisions (from brainstorming)
 
-1. **Placement:** a panel *inside* the Sprint cockpit tab, next to PR Flow /
+1. **Placement:** a panel _inside_ the Sprint cockpit tab, next to PR Flow /
    Needs Attention. It rides the existing `useTeamDashboard` fetch — no new hook,
    no new endpoint.
 2. **Inclusion:** a PR belongs in the queue if **any team member authored it OR
@@ -54,7 +56,7 @@ per PR and lists open PRs sorted so the most-rotting leads.
    review-thread bodies. Author's last action is approximated by last commit
    time. (The skill's comment-based "engaged" is deliberately not ported.)
 4. **Bots and team review requests never count as a reviewer** — a `Bot`
-   (`__typename`) or a `Team` request means no *person* is looking, so such a PR
+   (`__typename`) or a `Team` request means no _person_ is looking, so such a PR
    is honestly 🔴 No reviewer.
 5. **Open PRs only.** Merged/closed excluded. Drafts are shown, flagged as
    author's court.
@@ -138,15 +140,15 @@ Filters to `state === "open"`, computes state per PR, returns them **sorted by
 
 **State — first match wins:**
 
-| # | Condition | `state` | `reason` |
-|---|---|---|---|
-| 1 | `isDraft` | `author` | `draft` |
-| 2 | `!hasReviewer` | `none` | `no reviewer assigned` |
-| 3 | `reviewDecision === "CHANGES_REQUESTED"` | `author` | `changes requested` |
-| 4 | `engaged && reviewerLastActedAt > authorLastActedAt` | `author` | `approved — ready to merge` if `reviewDecision === "APPROVED"`, else `reviewer reviewed, awaiting author` |
-| 5 | `reviewDecision === "APPROVED"` | `author` | `approved — ready to merge` |
-| 6 | `engaged` (author acted last) | `reviewer` | `author responded, awaiting re-review` |
-| 7 | else (requested, nobody engaged) | `reviewer` | `awaiting first review` |
+| #   | Condition                                            | `state`    | `reason`                                                                                                  |
+| --- | ---------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------- |
+| 1   | `isDraft`                                            | `author`   | `draft`                                                                                                   |
+| 2   | `!hasReviewer`                                       | `none`     | `no reviewer assigned`                                                                                    |
+| 3   | `reviewDecision === "CHANGES_REQUESTED"`             | `author`   | `changes requested`                                                                                       |
+| 4   | `engaged && reviewerLastActedAt > authorLastActedAt` | `author`   | `approved — ready to merge` if `reviewDecision === "APPROVED"`, else `reviewer reviewed, awaiting author` |
+| 5   | `reviewDecision === "APPROVED"`                      | `author`   | `approved — ready to merge`                                                                               |
+| 6   | `engaged` (author acted last)                        | `reviewer` | `author responded, awaiting re-review`                                                                    |
+| 7   | else (requested, nobody engaged)                     | `reviewer` | `awaiting first review`                                                                                   |
 
 `state` maps to the badge: `author` → 🔵, `reviewer` → 🟡, `none` → 🔴.
 

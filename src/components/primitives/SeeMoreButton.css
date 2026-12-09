@@ -7,7 +7,9 @@
   cursor: pointer;
   padding: 2px var(--space-2);
   border-radius: var(--radius-sm);
-  transition: color 150ms ease, background-color 150ms ease;
+  transition:
+    color 150ms ease,
+    background-color 150ms ease;
 }
 
 .see-more-btn:hover {

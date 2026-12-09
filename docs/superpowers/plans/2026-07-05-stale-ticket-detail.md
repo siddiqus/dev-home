@@ -13,6 +13,7 @@
 ### Task 1: Create `staleTone` utility
 
 **Files:**
+
 - Create: `src/views/teams/cockpit/staleTone.ts`
 - Create: `src/views/teams/cockpit/staleTone.test.ts`
 
@@ -70,6 +71,7 @@ git commit -m "feat(cockpit): add staleTone color utility for stale ticket sever
 ### Task 2: Add staleness detail to NeedsAttentionPanel
 
 **Files:**
+
 - Modify: `src/views/teams/cockpit/NeedsAttentionPanel.tsx`
 - Modify: `src/views/teams/cockpit/NeedsAttentionPanel.test.tsx`
 
@@ -123,11 +125,13 @@ Expected: FAIL — `staleDays` prop not recognized, no "No update" text
 Modify `src/views/teams/cockpit/NeedsAttentionPanel.tsx`:
 
 1. Add `staleTone` import at the top:
+
 ```typescript
 import { staleTone } from "./staleTone";
 ```
 
 2. Add `staleDays` to the Props interface:
+
 ```typescript
 interface Props {
   needsAttention: NeedsAttention;
@@ -137,6 +141,7 @@ interface Props {
 ```
 
 3. Destructure `staleDays` in the component signature:
+
 ```typescript
 export function NeedsAttentionPanel({ needsAttention, onOpenRef, staleDays }: Props) {
 ```
@@ -144,26 +149,28 @@ export function NeedsAttentionPanel({ needsAttention, onOpenRef, staleDays }: Pr
 4. Replace the ref button rendering (inside the `expandedRow === row.key` block, the `.map((ref, idx) => ...)`) with staleness-aware rendering. Replace the existing button element:
 
 ```tsx
-{row.refs.map((ref, idx) => {
-  const days = row.key === "stale" && ref.kind === "issue" ? staleDays?.get(ref.key) : undefined;
-  return (
-    <button
-      key={idx}
-      className="btn btn-sm btn-outline-secondary"
-      onClick={(e) => {
-        e.stopPropagation();
-        handleRefClick(ref);
-      }}
-    >
-      {formatRef(ref)}
-      {days != null && (
-        <span className="ms-1" style={{ color: staleTone(days), fontSize: "0.75rem" }}>
-          · No update {days}d
-        </span>
-      )}
-    </button>
-  );
-})}
+{
+  row.refs.map((ref, idx) => {
+    const days = row.key === "stale" && ref.kind === "issue" ? staleDays?.get(ref.key) : undefined;
+    return (
+      <button
+        key={idx}
+        className="btn btn-sm btn-outline-secondary"
+        onClick={(e) => {
+          e.stopPropagation();
+          handleRefClick(ref);
+        }}
+      >
+        {formatRef(ref)}
+        {days != null && (
+          <span className="ms-1" style={{ color: staleTone(days), fontSize: "0.75rem" }}>
+            · No update {days}d
+          </span>
+        )}
+      </button>
+    );
+  });
+}
 ```
 
 - [ ] **Step 4: Run tests to verify they pass**
@@ -183,6 +190,7 @@ git commit -m "feat(cockpit): show per-ticket staleness detail in NeedsAttention
 ### Task 3: Add staleness detail to LoadDistribution
 
 **Files:**
+
 - Modify: `src/views/teams/cockpit/LoadDistribution.tsx`
 - Modify: `src/views/teams/cockpit/LoadDistribution.test.tsx`
 
@@ -230,11 +238,13 @@ Expected: FAIL — `staleDays` not recognized, no day count text
 Modify `src/views/teams/cockpit/LoadDistribution.tsx`:
 
 1. Add `staleTone` import:
+
 ```typescript
 import { staleTone } from "./staleTone";
 ```
 
 2. Add `staleDays` to the Props interface:
+
 ```typescript
 interface Props {
   workload: WorkloadEntry[];
@@ -245,6 +255,7 @@ interface Props {
 ```
 
 3. Destructure in the component:
+
 ```typescript
 export function LoadDistribution({ workload, loadBalance, onOpenRef, staleDays }: Props) {
 ```
@@ -252,23 +263,26 @@ export function LoadDistribution({ workload, loadBalance, onOpenRef, staleDays }
 4. Update the stalest rendering block. Replace the existing `{w.stalest && (` block (lines 122–132) with:
 
 ```tsx
-{w.stalest && (() => {
-  const days = w.stalest.kind === "issue" ? staleDays?.get(w.stalest.key) : undefined;
-  return (
-    <div className="mt-1">
-      <button
-        className="btn btn-link btn-sm p-0 text-decoration-none"
-        style={{ fontSize: "0.7rem" }}
-        onClick={() => onOpenRef?.(w.stalest!)}
-      >
-        stalest: {w.stalest.kind === "issue" ? w.stalest.key : `PR #${w.stalest.number}`}
-        {days != null && (
-          <span style={{ color: staleTone(days), marginLeft: 4 }}>· {days}d</span>
-        )}
-      </button>
-    </div>
-  );
-})()}
+{
+  w.stalest &&
+    (() => {
+      const days = w.stalest.kind === "issue" ? staleDays?.get(w.stalest.key) : undefined;
+      return (
+        <div className="mt-1">
+          <button
+            className="btn btn-link btn-sm p-0 text-decoration-none"
+            style={{ fontSize: "0.7rem" }}
+            onClick={() => onOpenRef?.(w.stalest!)}
+          >
+            stalest: {w.stalest.kind === "issue" ? w.stalest.key : `PR #${w.stalest.number}`}
+            {days != null && (
+              <span style={{ color: staleTone(days), marginLeft: 4 }}>· {days}d</span>
+            )}
+          </button>
+        </div>
+      );
+    })();
+}
 ```
 
 - [ ] **Step 4: Run tests to verify they pass**
@@ -288,6 +302,7 @@ git commit -m "feat(cockpit): show staleness day count on LoadDistribution stale
 ### Task 4: Add staleness section to JiraIssueDrawer
 
 **Files:**
+
 - Modify: `src/components/JiraIssueDrawer.tsx`
 
 **Context:** The drawer shows issue details fetched from Jira. A new optional `staleDays?: number` prop, when present and > 0, renders a small "Staleness" section in the drawer body (between Assignee and Linked PRs). Uses `staleTone()` for color.
@@ -297,11 +312,13 @@ git commit -m "feat(cockpit): show staleness day count on LoadDistribution stale
 Modify `src/components/JiraIssueDrawer.tsx`:
 
 1. Add import:
+
 ```typescript
 import { staleTone } from "../views/teams/cockpit/staleTone";
 ```
 
 2. Add `staleDays` to the interface:
+
 ```typescript
 interface JiraIssueDrawerProps {
   issue: JiraIssue | null;
@@ -314,6 +331,7 @@ interface JiraIssueDrawerProps {
 ```
 
 3. Destructure it:
+
 ```typescript
 export const JiraIssueDrawer: React.FC<JiraIssueDrawerProps> = ({
   issue,
@@ -328,14 +346,16 @@ export const JiraIssueDrawer: React.FC<JiraIssueDrawerProps> = ({
 4. Add the staleness section between the Assignee section (closing `</div>` around line 112) and the Linked PRs section (`{linkedPRs && ...}` around line 114). Insert:
 
 ```tsx
-{staleDays != null && staleDays > 0 && (
-  <div className="jira-drawer-assignee">
-    <div className="modal-body-section-header">Staleness</div>
-    <span style={{ fontSize: "0.8125rem", color: staleTone(staleDays) }}>
-      No update in {staleDays} days
-    </span>
-  </div>
-)}
+{
+  staleDays != null && staleDays > 0 && (
+    <div className="jira-drawer-assignee">
+      <div className="modal-body-section-header">Staleness</div>
+      <span style={{ fontSize: "0.8125rem", color: staleTone(staleDays) }}>
+        No update in {staleDays} days
+      </span>
+    </div>
+  );
+}
 ```
 
 - [ ] **Step 2: Run existing tests to verify no regressions**
@@ -355,6 +375,7 @@ git commit -m "feat(drawer): show staleness section in JiraIssueDrawer when stal
 ### Task 5: Wire everything in TeamDashboardView
 
 **Files:**
+
 - Modify: `src/views/teams/TeamDashboardView.tsx`
 
 **Context:** The parent view has `dashboard.issues` (full `DashboardIssue[]` with `daysSinceUpdate`). Build a `useMemo` lookup map, then pass it to NeedsAttentionPanel, LoadDistribution, and derive the scalar `staleDays` for the JiraIssueDrawer from the opened issue key.

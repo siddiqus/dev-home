@@ -138,6 +138,7 @@ interface TeamDashboard {
 ## Task 1: Database migrations for teams
 
 **Files:**
+
 - Modify: `server/src/db.ts` (append to `MIGRATIONS` array, currently 11 entries ending line ~193)
 
 - [ ] **Step 1: Append two migrations to the MIGRATIONS array**
@@ -196,6 +197,7 @@ git commit -m "feat(teams): add teams and team_members tables"
 ## Task 2: Jira Agile API client
 
 **Files:**
+
 - Modify: `server/src/clients/jiraApiClient.ts` (add a second factory)
 
 - [ ] **Step 1: Add an Agile client factory**
@@ -240,6 +242,7 @@ git commit -m "feat(teams): add Jira Agile API client factory"
 ## Task 3: Jira search / board / sprint endpoints
 
 **Files:**
+
 - Create: `server/src/routes/teamsJira.ts` (new router for team-related Jira lookups)
 
 - [ ] **Step 1: Create the router with three endpoints**
@@ -362,6 +365,7 @@ git commit -m "feat(teams): add Jira user/board/sprint search endpoints"
 ## Task 4: Teams CRUD router
 
 **Files:**
+
 - Create: `server/src/routes/teams.ts`
 
 - [ ] **Step 1: Create the CRUD router**
@@ -486,6 +490,7 @@ git commit -m "feat(teams): add teams CRUD router"
 ## Task 5: Pure aggregation helpers
 
 **Files:**
+
 - Create: `server/src/services/teamAggregation.ts`
 
 These are pure functions (no I/O) so they stay testable and isolated. The aggregator (Task 6) calls them after fetching raw data.
@@ -599,7 +604,10 @@ export function partitionOffBoardPRs(prs: RawPR[], sprintKeys: Set<string>) {
  * with key=null, name="No epic".
  */
 export function groupByEpic(issues: RawIssue[]) {
-  const map = new Map<string | null, { key: string | null; name: string; total: number; done: number; issueKeys: string[] }>();
+  const map = new Map<
+    string | null,
+    { key: string | null; name: string; total: number; done: number; issueKeys: string[] }
+  >();
   for (const issue of issues) {
     const epicKey = issue.epicKey ?? null;
     const bucketKey = epicKey;
@@ -668,6 +676,7 @@ git commit -m "feat(teams): add pure aggregation helpers"
 ## Task 6: Dashboard aggregator endpoint
 
 **Files:**
+
 - Modify: `server/src/routes/teams.ts` (add the dashboard route + helpers)
 
 - [ ] **Step 1: Add imports and a batched PR-fetch helper to teams.ts**
@@ -849,9 +858,7 @@ router.get("/:id/dashboard", async (req: Request, res: Response) => {
     team: {
       id: team.id,
       name: team.name,
-      board: team.jira_board_id
-        ? { id: team.jira_board_id, name: team.jira_board_name }
-        : null,
+      board: team.jira_board_id ? { id: team.jira_board_id, name: team.jira_board_name } : null,
     },
     sprint: currentSprint,
     sprints,
@@ -926,6 +933,7 @@ git commit -m "feat(teams): add team dashboard aggregator endpoint"
 ## Task 7: Mount routers in the server
 
 **Files:**
+
 - Modify: `server/src/index.ts:6-14` (imports) and `:47-55` (mounts)
 
 - [ ] **Step 1: Add imports**
@@ -942,8 +950,8 @@ import teamsJiraRoutes from "./routes/teamsJira";
 In `server/src/index.ts`, after line 55 (`app.use("/api/claude", claudeRoutes);`), add:
 
 ```typescript
-  app.use("/api/teams", teamsRoutes);
-  app.use("/api/teams-jira", teamsJiraRoutes);
+app.use("/api/teams", teamsRoutes);
+app.use("/api/teams-jira", teamsJiraRoutes);
 ```
 
 - [ ] **Step 3: Verify the server builds and starts**
@@ -963,6 +971,7 @@ git commit -m "feat(teams): mount teams routers"
 ## Task 8: Frontend types
 
 **Files:**
+
 - Create: `src/types/teams.ts`
 
 - [ ] **Step 1: Create the types file**
@@ -1089,6 +1098,7 @@ git commit -m "feat(teams): add frontend team types"
 ## Task 9: Frontend services
 
 **Files:**
+
 - Create: `src/services/teams.ts`
 
 - [ ] **Step 1: Create the service module**
@@ -1197,6 +1207,7 @@ git commit -m "feat(teams): add frontend team services"
 ## Task 10: Frontend hooks
 
 **Files:**
+
 - Create: `src/hooks/useTeams.ts`
 - Create: `src/hooks/useTeamDashboard.ts`
 
@@ -1302,6 +1313,7 @@ git commit -m "feat(teams): add team hooks"
 ## Task 11: TeamsView + member editor
 
 **Files:**
+
 - Create: `src/views/teams/TeamsView.tsx`
 - Create: `src/views/teams/TeamEditor.tsx`
 - Create: `src/views/teams/MemberSearchRow.tsx`
@@ -1672,6 +1684,7 @@ git commit -m "feat(teams): add teams management view"
 ## Task 12: Dashboard section components (workload bars, issue table, read-only board)
 
 **Files:**
+
 - Create: `src/views/teams/WorkloadBars.tsx`
 - Create: `src/views/teams/SprintIssueTable.tsx`
 - Create: `src/views/teams/ReadOnlyBoard.tsx`
@@ -1938,6 +1951,7 @@ git commit -m "feat(teams): add dashboard section components"
 ## Task 13: TeamDashboardView (assemble sections)
 
 **Files:**
+
 - Create: `src/views/teams/TeamDashboardView.tsx`
 
 - [ ] **Step 1: Create the dashboard view**
@@ -2168,6 +2182,7 @@ git commit -m "feat(teams): add team dashboard view"
 ## Task 14: Nav registration & wiring
 
 **Files:**
+
 - Modify: `src/config/navTabs.ts:52-61` (add a Teams group)
 - Modify: `src/App.tsx` (imports, tabMeta, isTabVisible, render branches)
 
@@ -2216,7 +2231,7 @@ In `src/App.tsx`, in the `tabMeta` object (near line 360-373), add:
 In `src/App.tsx`, in `isTabVisible` (near line 376-381), add before `return true;`:
 
 ```typescript
-                if (key === "teams" || key === "team-dashboard") return !!githubOrg;
+if (key === "teams" || key === "team-dashboard") return !!githubOrg;
 ```
 
 - [ ] **Step 5: Add render branches**
@@ -2277,4 +2292,7 @@ If QA surfaces small issues, fix and commit with `fix(teams): …` messages.
 - **Spec coverage:** roster CRUD (T4), member two-type-ahead + accountId storage (T3 users search, T11 MemberSearchRow), optional board (T3/T4/T6), epics incl. "No epic" (T5 groupByEpic), workload bars CSS (T12), sortable/filterable issue table via TanStack (T12), read-only board not reusing KanbanBoard (T12), off-board PRs partition + A+B KPI placement (T5/T13), sprint selector + last-two-sprints (T6/T13), PR↔ticket linking (T5), error degradation (T6/T13), no tests / pure helpers isolated (T5). All covered.
 - **Type consistency:** the "Shared contracts" block is the single type source; backend JSON matches it; `statusCategory` values (`new`/`indeterminate`/`done`) are consistent across T5, T6, T12 ReadOnlyBoard columns.
 - **Known verification points flagged inline:** `EmptyState` prop names (check `src/components/EmptyState.tsx` before T11/T13), `graphql` export path (T6), exact `yarn dev` script (T15). These are marked in-step so the implementer checks the real file rather than assuming.
+
+```
+
 ```

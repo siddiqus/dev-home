@@ -67,6 +67,12 @@ if (tableExists("sprint_snapshots")) {
   }
 }
 
-const backup = { app: "dev-home", version: 1, exportedAt: new Date().toISOString(), data, settings: {} };
+const backup = {
+  app: "dev-home",
+  version: 1,
+  exportedAt: new Date().toISOString(),
+  data,
+  settings: {},
+};
 writeFileSync(outPath, JSON.stringify(backup, null, 2));
 console.log(`Wrote ${outPath}`);

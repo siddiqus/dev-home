@@ -25,16 +25,16 @@ Browser (static Vite app)
 - **Give tokens only the access they need.** The app only reads from Jira, so the Jira account needs no write permissions. On GitHub it writes only when the user clicks **Merge**, **Approve** or **Request review**; a GitHub token with read access alone works for everything else. Atlassian API tokens must be regular (unscoped) ones, because scoped tokens only work through the `api.atlassian.com` gateway. See the [README](../README.md#required-token-permissions) for the exact GitHub scopes.
 - **The proxy only forwards read-only Jira endpoints.** The method and path must match one of the rules below, and anything else gets `403 {"error":"Path not allowed"}`. The query string is forwarded unchanged.
 
-  | Method | Path (after `/jira-proxy`) | Notes |
-  |---|---|---|
-  | `POST` | `/rest/api/3/search/jql` | JQL search (read-only, despite the `POST`) |
-  | `GET` | `/rest/api/3/issue/{KEY}/comment` | `KEY` matches `^[A-Z][A-Z0-9_]*-\d+$` |
-  | `GET` | `/rest/api/3/user/search` | |
-  | `GET` | `/rest/api/2/user/search` | |
-  | `GET` | `/rest/api/3/filter/my` | |
-  | `GET` | `/rest/agile/1.0/board` | |
-  | `GET` | `/rest/agile/1.0/board/{id}/sprint` | `id` matches `^\d+$` |
-  | `GET` | `/rest/agile/1.0/board/{id}/sprint/{id}/issue` | each `id` matches `^\d+$` |
+  | Method | Path (after `/jira-proxy`)                     | Notes                                      |
+  | ------ | ---------------------------------------------- | ------------------------------------------ |
+  | `POST` | `/rest/api/3/search/jql`                       | JQL search (read-only, despite the `POST`) |
+  | `GET`  | `/rest/api/3/issue/{KEY}/comment`              | `KEY` matches `^[A-Z][A-Z0-9_]*-\d+$`      |
+  | `GET`  | `/rest/api/3/user/search`                      |                                            |
+  | `GET`  | `/rest/api/2/user/search`                      |                                            |
+  | `GET`  | `/rest/api/3/filter/my`                        |                                            |
+  | `GET`  | `/rest/agile/1.0/board`                        |                                            |
+  | `GET`  | `/rest/agile/1.0/board/{id}/sprint`            | `id` matches `^\d+$`                       |
+  | `GET`  | `/rest/agile/1.0/board/{id}/sprint/{id}/issue` | each `id` matches `^\d+$`                  |
 
   The proxy also enforces these limits:
   - The Jira site (`x-jira-base-url` header) must be `https://` on a host ending in `.atlassian.net` or listed in `JIRA_ALLOWED_HOSTS`.
@@ -206,13 +206,13 @@ By default the app calls the proxy on its own origin at `/jira-proxy`. To serve 
 
 ## Environment variables
 
-| Variable | Where | Default | Description |
-|---|---|---|---|
-| `ALLOWED_ORIGINS` | Proxy (Worker or Node) | unset (same-origin only) | Comma-separated list of exact origins allowed to call the proxy from a browser, such as `https://devhome.example.com`. Needed for a separate proxy origin, or behind a reverse proxy that does not forward the original `Host`. |
-| `JIRA_ALLOWED_HOSTS` | Proxy (Worker or Node) | unset | Comma-separated list of exact Jira hostnames allowed in addition to `*.atlassian.net`, such as `jira.example.com,jira-internal.corp`. |
-| `PORT` | Node server only | `3000` | Port the Node server listens on. |
-| `VITE_JIRA_PROXY_URL` | Build time | `/jira-proxy` | Proxy base URL compiled into the app. Only needed for a separate proxy origin. |
-| `VITE_CLARITY_PROJECT_ID` | Build time | unset (no analytics) | Microsoft Clarity project ID. When set, production builds ask each user for consent and load Clarity only after they allow it (Settings → Analytics changes the answer). The bundled CSP already allows `*.clarity.ms`. |
+| Variable                  | Where                  | Default                  | Description                                                                                                                                                                                                                     |
+| ------------------------- | ---------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ALLOWED_ORIGINS`         | Proxy (Worker or Node) | unset (same-origin only) | Comma-separated list of exact origins allowed to call the proxy from a browser, such as `https://devhome.example.com`. Needed for a separate proxy origin, or behind a reverse proxy that does not forward the original `Host`. |
+| `JIRA_ALLOWED_HOSTS`      | Proxy (Worker or Node) | unset                    | Comma-separated list of exact Jira hostnames allowed in addition to `*.atlassian.net`, such as `jira.example.com,jira-internal.corp`.                                                                                           |
+| `PORT`                    | Node server only       | `3000`                   | Port the Node server listens on.                                                                                                                                                                                                |
+| `VITE_JIRA_PROXY_URL`     | Build time             | `/jira-proxy`            | Proxy base URL compiled into the app. Only needed for a separate proxy origin.                                                                                                                                                  |
+| `VITE_CLARITY_PROJECT_ID` | Build time             | unset (no analytics)     | Microsoft Clarity project ID. When set, production builds ask each user for consent and load Clarity only after they allow it (Settings → Analytics changes the answer). The bundled CSP already allows `*.clarity.ms`.         |
 
 No credentials are configured on the server. Users enter their Jira and GitHub credentials in the Settings UI.
 

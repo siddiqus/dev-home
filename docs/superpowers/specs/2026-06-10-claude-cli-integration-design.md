@@ -34,6 +34,7 @@ Frontend ◀══WebSocket stream═══════════ Express Serv
 A new section in the existing `SettingsView` with a master toggle and sub-settings.
 
 **Settings fields:**
+
 - `claudeEnabled` (boolean) — master toggle, default `false`. When off, the Claude button on PR rows and the "Claude" sidebar item are hidden entirely.
 - `claudeCliPath` (string) — path to the `claude` binary, default auto-detected via `which claude`. A "Detect" button re-runs detection.
 - `claudeWorkingDirectory` (string) — base directory where repos are cloned (e.g., `~/code`). When a session starts, the server resolves the repo from the PR's `repo_full_name` and uses `<workingDirectory>/<repo_name>` as the cwd.
@@ -52,6 +53,7 @@ A new column or inline button on each PR row in `PRTable.tsx`.
 **Visibility:** Only rendered when `claudeEnabled` is `true`. The component reads this from app-level state (passed as a prop or via context).
 
 **Dropdown menu items:**
+
 1. **Review PR** — Have Claude analyze the code changes and leave review comments
 2. **Address Comments** — Fix issues raised in existing review comments
 3. **Fix CI Failures** — Investigate and fix failing checks/tests
@@ -59,6 +61,7 @@ A new column or inline button on each PR row in `PRTable.tsx`.
 5. **Custom Prompt...** — Opens a text input for free-form instructions
 
 **Context-aware highlighting:** The dropdown highlights the most relevant action based on PR state:
+
 - `review_status === "CHANGES_REQUESTED"` → highlight "Address Comments"
 - `checks_status === "FAILURE"` → highlight "Fix CI Failures"
 - `review_status === null` (no reviews yet) → highlight "Review PR"
@@ -81,6 +84,7 @@ Clicking navigates to the Claude Sessions View.
 A new view component (`ClaudeSessionsView`) accessible from the sidebar.
 
 **Sessions List:**
+
 - Filter tabs: Active | Completed | All
 - Each session card shows:
   - Status indicator (green pulsing dot for active, grey for completed)
@@ -92,6 +96,7 @@ A new view component (`ClaudeSessionsView`) accessible from the sidebar.
   - Actions: "View" button, "Cancel" button (active only)
 
 **Session Detail View:**
+
 - Header: back button, action type, PR reference
 - Terminal output panel: dark background, monospace font, auto-scrolls to bottom
 - Streams Claude CLI stdout/stderr in real-time via WebSocket
@@ -104,6 +109,7 @@ A new view component (`ClaudeSessionsView`) accessible from the sidebar.
 ### New Express Routes: `/api/claude`
 
 **`POST /api/claude/sessions`** — Create a new session
+
 - Body: `{ prNumber, repoFullName, action, customPrompt? }`
 - Validates `claudeEnabled` is true, max concurrent sessions not exceeded
 - Resolves working directory: `<claudeWorkingDirectory>/<repoName>`
@@ -111,13 +117,16 @@ A new view component (`ClaudeSessionsView`) accessible from the sidebar.
 - Returns: `{ sessionId, status: "running" }`
 
 **`GET /api/claude/sessions`** — List all sessions
+
 - Query params: `status` (active | completed | all)
 - Returns: array of session summaries
 
 **`GET /api/claude/sessions/:id`** — Get session detail
+
 - Returns: full session info including buffered output
 
 **`POST /api/claude/sessions/:id/cancel`** — Cancel a running session
+
 - Sends SIGTERM to the child process
 - Returns: `{ status: "cancelled" }`
 
@@ -128,6 +137,7 @@ A new view component (`ClaudeSessionsView`) accessible from the sidebar.
 A WebSocket endpoint on the Express server for streaming session output.
 
 **Connection flow:**
+
 1. Frontend connects to `ws://localhost:<port>/ws/claude`
 2. Frontend sends: `{ type: "subscribe", sessionId: "..." }`
 3. Server streams: `{ type: "output", sessionId, data: "...", stream: "stdout"|"stderr" }`
@@ -163,6 +173,7 @@ The `-p` flag provides the initial prompt. All commands run with cwd set to the 
 ### Session Storage
 
 Sessions are stored in-memory on the Express server (a `Map<string, ClaudeSession>`). Each session holds:
+
 - `id` — UUID
 - `prNumber`, `repoFullName`, `action`, `customPrompt`
 - `status` — "running" | "completed" | "cancelled" | "error"
@@ -177,7 +188,7 @@ Sessions are not persisted to SQLite. They exist for the lifetime of the app pro
 
 1. User clicks "Claude ▾" on a PR row → selects "Address Comments"
 2. Frontend `POST /api/claude/sessions` with `{ prNumber: 142, repoFullName: "org/api-service", action: "address_comments" }`
-3. Server validates settings, resolves cwd to `~/code/api-service`, spawns `claude --print "..."` 
+3. Server validates settings, resolves cwd to `~/code/api-service`, spawns `claude --print "..."`
 4. Server creates session entry, returns `{ sessionId: "abc-123" }`
 5. Frontend opens/reuses WebSocket to `/ws/claude`, sends `{ type: "subscribe", sessionId: "abc-123" }`
 6. Server pipes child process stdout/stderr → WebSocket messages
@@ -193,6 +204,7 @@ Sessions are not persisted to SQLite. They exist for the lifetime of the app pro
 ## Files to Create/Modify
 
 ### New files:
+
 - `server/src/routes/claude.ts` — REST endpoints for session management
 - `server/src/services/claudeSessionManager.ts` — Session lifecycle, process spawning, WebSocket broadcasting
 - `src/views/claude/ClaudeSessionsView.tsx` — Sessions list + detail view
@@ -202,6 +214,7 @@ Sessions are not persisted to SQLite. They exist for the lifetime of the app pro
 - `src/services/claude.ts` — REST API client for Claude session endpoints
 
 ### Modified files:
+
 - `src/types.ts` — Add `ClaudeSession`, `ClaudeAction`, `ClaudeSettings` types
 - `server/src/index.ts` — Register `/api/claude` routes, attach WebSocket server
 - `server/src/config.ts` — Add Claude settings fields

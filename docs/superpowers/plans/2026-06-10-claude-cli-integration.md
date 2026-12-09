@@ -13,36 +13,39 @@
 ## File Structure
 
 ### New files:
-| File | Responsibility |
-|------|---------------|
+
+| File                                          | Responsibility                                                                |
+| --------------------------------------------- | ----------------------------------------------------------------------------- |
 | `server/src/services/claudeSessionManager.ts` | Session lifecycle, process spawning, output buffering, WebSocket broadcasting |
-| `server/src/routes/claude.ts` | REST endpoints: create/list/get/cancel/delete sessions |
-| `src/types/claude.ts` | Shared types: `ClaudeSession`, `ClaudeAction`, `ClaudeSettings` |
-| `src/services/claude.ts` | Frontend API client for Claude session endpoints |
-| `src/hooks/useClaudeWebSocket.ts` | WebSocket hook for streaming session output |
-| `src/hooks/useClaudeSessions.ts` | Session state management hook (list, create, cancel) |
-| `src/components/ClaudeActionDropdown.tsx` | Dropdown button for PR rows with context-aware highlighting |
-| `src/components/ClaudeActionDropdown.css` | Styles for dropdown |
-| `src/views/claude/ClaudeSessionsView.tsx` | Sessions list + detail view |
-| `src/views/claude/ClaudeSessionsView.css` | Styles for sessions view |
+| `server/src/routes/claude.ts`                 | REST endpoints: create/list/get/cancel/delete sessions                        |
+| `src/types/claude.ts`                         | Shared types: `ClaudeSession`, `ClaudeAction`, `ClaudeSettings`               |
+| `src/services/claude.ts`                      | Frontend API client for Claude session endpoints                              |
+| `src/hooks/useClaudeWebSocket.ts`             | WebSocket hook for streaming session output                                   |
+| `src/hooks/useClaudeSessions.ts`              | Session state management hook (list, create, cancel)                          |
+| `src/components/ClaudeActionDropdown.tsx`     | Dropdown button for PR rows with context-aware highlighting                   |
+| `src/components/ClaudeActionDropdown.css`     | Styles for dropdown                                                           |
+| `src/views/claude/ClaudeSessionsView.tsx`     | Sessions list + detail view                                                   |
+| `src/views/claude/ClaudeSessionsView.css`     | Styles for sessions view                                                      |
 
 ### Modified files:
-| File | Change |
-|------|--------|
-| `src/services/config.ts` | Add `claudeEnabled`, `claudeCliPath`, `claudeWorkingDirectory`, `claudeMaxConcurrentSessions` to `AppSettings` |
-| `electron/store.ts` | Add Claude settings fields to schema |
-| `electron/preload.ts` | (no change needed — settings flow through existing `getSettings`/`saveSettings`) |
-| `server/src/index.ts` | Register `/api/claude` routes, attach WebSocket server to http.Server |
-| `electron/main.ts` | Pass `httpServer` to WebSocket setup |
-| `src/views/settings/SettingsView.tsx` | Add "AI Assistance" section with toggle + sub-settings |
-| `src/components/PRTable.tsx` | Add Claude action button column when enabled |
-| `src/App.tsx` | Add Claude sidebar item, route to `ClaudeSessionsView`, pass `claudeEnabled` state |
+
+| File                                  | Change                                                                                                         |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `src/services/config.ts`              | Add `claudeEnabled`, `claudeCliPath`, `claudeWorkingDirectory`, `claudeMaxConcurrentSessions` to `AppSettings` |
+| `electron/store.ts`                   | Add Claude settings fields to schema                                                                           |
+| `electron/preload.ts`                 | (no change needed — settings flow through existing `getSettings`/`saveSettings`)                               |
+| `server/src/index.ts`                 | Register `/api/claude` routes, attach WebSocket server to http.Server                                          |
+| `electron/main.ts`                    | Pass `httpServer` to WebSocket setup                                                                           |
+| `src/views/settings/SettingsView.tsx` | Add "AI Assistance" section with toggle + sub-settings                                                         |
+| `src/components/PRTable.tsx`          | Add Claude action button column when enabled                                                                   |
+| `src/App.tsx`                         | Add Claude sidebar item, route to `ClaudeSessionsView`, pass `claudeEnabled` state                             |
 
 ---
 
 ## Task 1: Types & Settings Foundation
 
 **Files:**
+
 - Create: `src/types/claude.ts`
 - Modify: `src/services/config.ts`
 - Modify: `electron/store.ts`
@@ -52,18 +55,9 @@
 ```typescript
 // src/types/claude.ts
 
-export type ClaudeAction =
-  | "review"
-  | "address_comments"
-  | "fix_ci"
-  | "summarize"
-  | "custom";
+export type ClaudeAction = "review" | "address_comments" | "fix_ci" | "summarize" | "custom";
 
-export type ClaudeSessionStatus =
-  | "running"
-  | "completed"
-  | "cancelled"
-  | "error";
+export type ClaudeSessionStatus = "running" | "completed" | "cancelled" | "error";
 
 export interface ClaudeSession {
   id: string;
@@ -204,8 +198,10 @@ export function setSettings(settings: Partial<Settings>): void {
   // ... existing fields ...
   if (settings.claudeEnabled !== undefined) store.set("claudeEnabled", settings.claudeEnabled);
   if (settings.claudeCliPath !== undefined) store.set("claudeCliPath", settings.claudeCliPath);
-  if (settings.claudeWorkingDirectory !== undefined) store.set("claudeWorkingDirectory", settings.claudeWorkingDirectory);
-  if (settings.claudeMaxConcurrentSessions !== undefined) store.set("claudeMaxConcurrentSessions", settings.claudeMaxConcurrentSessions);
+  if (settings.claudeWorkingDirectory !== undefined)
+    store.set("claudeWorkingDirectory", settings.claudeWorkingDirectory);
+  if (settings.claudeMaxConcurrentSessions !== undefined)
+    store.set("claudeMaxConcurrentSessions", settings.claudeMaxConcurrentSessions);
 }
 ```
 
@@ -221,6 +217,7 @@ git commit -m "feat(claude): add types and settings foundation for Claude CLI in
 ## Task 2: Backend Session Manager
 
 **Files:**
+
 - Create: `server/src/services/claudeSessionManager.ts`
 
 - [ ] **Step 1: Create the session manager**
@@ -259,7 +256,12 @@ interface Session {
 
 const sessions = new Map<string, Session>();
 
-function buildPrompt(action: ClaudeAction, prNumber: number, repoFullName: string, customPrompt?: string): string {
+function buildPrompt(
+  action: ClaudeAction,
+  prNumber: number,
+  repoFullName: string,
+  customPrompt?: string,
+): string {
   switch (action) {
     case "review":
       return `Review the code changes in PR #${prNumber} of ${repoFullName}. Analyze the diff, identify issues, and leave review comments on GitHub.`;
@@ -293,16 +295,22 @@ export function createSession(opts: {
 }): Session {
   const activeCount = Array.from(sessions.values()).filter((s) => s.status === "running").length;
   if (activeCount >= opts.maxConcurrent) {
-    throw new Error(`Maximum concurrent sessions (${opts.maxConcurrent}) reached. Cancel an active session first.`);
+    throw new Error(
+      `Maximum concurrent sessions (${opts.maxConcurrent}) reached. Cancel an active session first.`,
+    );
   }
 
   const cwd = resolveWorkingDirectory(opts.workingDirectory, opts.repoFullName);
   if (!existsSync(cwd)) {
-    throw new Error(`Repository directory not found: ${cwd}. Check your Claude working directory setting.`);
+    throw new Error(
+      `Repository directory not found: ${cwd}. Check your Claude working directory setting.`,
+    );
   }
 
   if (!existsSync(opts.claudeCliPath)) {
-    throw new Error(`Claude CLI not found at: ${opts.claudeCliPath}. Check your Claude CLI path setting.`);
+    throw new Error(
+      `Claude CLI not found at: ${opts.claudeCliPath}. Check your Claude CLI path setting.`,
+    );
   }
 
   const prompt = buildPrompt(opts.action, opts.prNumber, opts.repoFullName, opts.customPrompt);
@@ -359,7 +367,8 @@ export function createSession(opts: {
     session.completedAt = new Date().toISOString();
     session.process = null;
 
-    const duration = new Date(session.completedAt).getTime() - new Date(session.startedAt).getTime();
+    const duration =
+      new Date(session.completedAt).getTime() - new Date(session.startedAt).getTime();
     broadcast({ type: "done", sessionId: id, exitCode: session.exitCode, duration });
   });
 
@@ -374,7 +383,13 @@ export function createSession(opts: {
       data: `Process error: ${err.message}`,
     };
     session.outputBuffer.push(entry);
-    broadcast({ type: "output", sessionId: id, data: entry.data, stream: "stderr", timestamp: entry.timestamp });
+    broadcast({
+      type: "output",
+      sessionId: id,
+      data: entry.data,
+      stream: "stderr",
+      timestamp: entry.timestamp,
+    });
     broadcast({ type: "done", sessionId: id, exitCode: 1, duration: 0 });
   });
 
@@ -444,6 +459,7 @@ git commit -m "feat(claude): add session manager for Claude CLI process lifecycl
 ## Task 3: Backend Routes & WebSocket
 
 **Files:**
+
 - Create: `server/src/routes/claude.ts`
 - Modify: `server/src/index.ts`
 - Modify: `electron/main.ts`
@@ -490,7 +506,9 @@ export function setClaudeSettings(settings: {
 
 router.post("/sessions", (req: Request, res: Response) => {
   if (!claudeSettings.enabled) {
-    res.status(403).json({ error: "Claude CLI integration is not enabled. Enable it in Settings." });
+    res
+      .status(403)
+      .json({ error: "Claude CLI integration is not enabled. Enable it in Settings." });
     return;
   }
 
@@ -615,73 +633,75 @@ import { setClaudeSettings } from "../server/src/routes/claude";
 After `httpServer = expressApp.listen(...)` in `startBackendServer()`, add:
 
 ```typescript
-  // Attach WebSocket server for Claude session streaming
-  const wss = new WebSocketServer({ server: httpServer, path: "/ws/claude" });
+// Attach WebSocket server for Claude session streaming
+const wss = new WebSocketServer({ server: httpServer, path: "/ws/claude" });
 
-  wss.on("connection", (ws: WebSocket) => {
-    ws.on("message", (raw: Buffer) => {
-      try {
-        const msg = JSON.parse(raw.toString());
+wss.on("connection", (ws: WebSocket) => {
+  ws.on("message", (raw: Buffer) => {
+    try {
+      const msg = JSON.parse(raw.toString());
 
-        if (msg.type === "subscribe" && msg.sessionId) {
-          const buffer = subscribe(msg.sessionId, ws);
-          if (buffer === null) {
-            ws.send(JSON.stringify({ type: "error", message: "Session not found" }));
-            return;
-          }
-          // Replay buffered output
-          for (const entry of buffer) {
-            ws.send(JSON.stringify({
+      if (msg.type === "subscribe" && msg.sessionId) {
+        const buffer = subscribe(msg.sessionId, ws);
+        if (buffer === null) {
+          ws.send(JSON.stringify({ type: "error", message: "Session not found" }));
+          return;
+        }
+        // Replay buffered output
+        for (const entry of buffer) {
+          ws.send(
+            JSON.stringify({
               type: "output",
               sessionId: msg.sessionId,
               data: entry.data,
               stream: entry.stream,
               timestamp: entry.timestamp,
-            }));
-          }
+            }),
+          );
         }
-
-        if (msg.type === "input" && msg.sessionId && msg.data) {
-          sendInput(msg.sessionId, msg.data);
-        }
-      } catch {
-        // Ignore malformed messages
       }
-    });
+
+      if (msg.type === "input" && msg.sessionId && msg.data) {
+        sendInput(msg.sessionId, msg.data);
+      }
+    } catch {
+      // Ignore malformed messages
+    }
   });
+});
 ```
 
 Also, after loading settings from the store (in `app.whenReady()`), sync Claude settings to the route module:
 
 ```typescript
-  // After: ipcMain.handle("store:getSettings", ...)
-  // Sync Claude settings to the server
-  const initialSettings = getSettings();
-  setClaudeSettings({
-    enabled: initialSettings.claudeEnabled,
-    cliPath: initialSettings.claudeCliPath,
-    workingDirectory: initialSettings.claudeWorkingDirectory,
-    maxConcurrentSessions: initialSettings.claudeMaxConcurrentSessions,
-  });
+// After: ipcMain.handle("store:getSettings", ...)
+// Sync Claude settings to the server
+const initialSettings = getSettings();
+setClaudeSettings({
+  enabled: initialSettings.claudeEnabled,
+  cliPath: initialSettings.claudeCliPath,
+  workingDirectory: initialSettings.claudeWorkingDirectory,
+  maxConcurrentSessions: initialSettings.claudeMaxConcurrentSessions,
+});
 ```
 
 Update the `store:setSettings` handler to also sync Claude settings:
 
 ```typescript
-  ipcMain.handle("store:setSettings", (_event, settings) => {
-    setSettings(settings);
+ipcMain.handle("store:setSettings", (_event, settings) => {
+  setSettings(settings);
 
-    // Sync Claude settings to server
-    const updated = getSettings();
-    setClaudeSettings({
-      enabled: updated.claudeEnabled,
-      cliPath: updated.claudeCliPath,
-      workingDirectory: updated.claudeWorkingDirectory,
-      maxConcurrentSessions: updated.claudeMaxConcurrentSessions,
-    });
-
-    return { success: true };
+  // Sync Claude settings to server
+  const updated = getSettings();
+  setClaudeSettings({
+    enabled: updated.claudeEnabled,
+    cliPath: updated.claudeCliPath,
+    workingDirectory: updated.claudeWorkingDirectory,
+    maxConcurrentSessions: updated.claudeMaxConcurrentSessions,
   });
+
+  return { success: true };
+});
 ```
 
 - [ ] **Step 5: Commit**
@@ -696,6 +716,7 @@ git commit -m "feat(claude): add REST routes, WebSocket streaming, and wire up t
 ## Task 4: Frontend API Client & WebSocket Hook
 
 **Files:**
+
 - Create: `src/services/claude.ts`
 - Create: `src/hooks/useClaudeWebSocket.ts`
 - Create: `src/hooks/useClaudeSessions.ts`
@@ -718,9 +739,7 @@ export async function createClaudeSession(opts: {
   return data;
 }
 
-export async function fetchClaudeSessions(
-  status?: string,
-): Promise<ClaudeSession[]> {
+export async function fetchClaudeSessions(status?: string): Promise<ClaudeSession[]> {
   const params = status ? { status } : {};
   const { data } = await apiClient.get("/claude/sessions", { params });
   return data;
@@ -731,24 +750,17 @@ export async function fetchClaudeSession(id: string): Promise<ClaudeSession> {
   return data;
 }
 
-export async function cancelClaudeSession(
-  id: string,
-): Promise<{ status: string }> {
+export async function cancelClaudeSession(id: string): Promise<{ status: string }> {
   const { data } = await apiClient.post(`/claude/sessions/${id}/cancel`);
   return data;
 }
 
-export async function deleteClaudeSession(
-  id: string,
-): Promise<{ status: string }> {
+export async function deleteClaudeSession(id: string): Promise<{ status: string }> {
   const { data } = await apiClient.delete(`/claude/sessions/${id}`);
   return data;
 }
 
-export async function sendClaudeInput(
-  id: string,
-  input: string,
-): Promise<{ status: string }> {
+export async function sendClaudeInput(id: string, input: string): Promise<{ status: string }> {
   const { data } = await apiClient.post(`/claude/sessions/${id}/input`, {
     data: input,
   });
@@ -804,11 +816,14 @@ export function useClaudeWebSocket(sessionId: string | null): UseClaudeWebSocket
       const msg: ClaudeWsServerMessage = JSON.parse(event.data);
 
       if (msg.type === "output") {
-        setOutput((prev) => [...prev, {
-          data: msg.data,
-          stream: msg.stream,
-          timestamp: msg.timestamp,
-        }]);
+        setOutput((prev) => [
+          ...prev,
+          {
+            data: msg.data,
+            stream: msg.stream,
+            timestamp: msg.timestamp,
+          },
+        ]);
       }
 
       if (msg.type === "done") {
@@ -840,11 +855,14 @@ export function useClaudeWebSocket(sessionId: string | null): UseClaudeWebSocket
     setDuration(null);
   }, [sessionId]);
 
-  const sendInput = useCallback((data: string) => {
-    if (wsRef.current?.readyState === WebSocket.OPEN && sessionId) {
-      wsRef.current.send(JSON.stringify({ type: "input", sessionId, data }));
-    }
-  }, [sessionId]);
+  const sendInput = useCallback(
+    (data: string) => {
+      if (wsRef.current?.readyState === WebSocket.OPEN && sessionId) {
+        wsRef.current.send(JSON.stringify({ type: "input", sessionId, data }));
+      }
+    },
+    [sessionId],
+  );
 
   return { output, connected, done, exitCode, duration, sendInput };
 }
@@ -912,40 +930,49 @@ export function useClaudeSessions(enabled: boolean): UseClaudeSessionsReturn {
     };
   }, [enabled, refresh]);
 
-  const create = useCallback(async (opts: {
-    prNumber: number;
-    repoFullName: string;
-    prTitle: string;
-    action: ClaudeAction;
-    customPrompt?: string;
-  }): Promise<string | null> => {
-    try {
-      const result = await createClaudeSession(opts);
-      await refresh();
-      return result.sessionId;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create session");
-      return null;
-    }
-  }, [refresh]);
+  const create = useCallback(
+    async (opts: {
+      prNumber: number;
+      repoFullName: string;
+      prTitle: string;
+      action: ClaudeAction;
+      customPrompt?: string;
+    }): Promise<string | null> => {
+      try {
+        const result = await createClaudeSession(opts);
+        await refresh();
+        return result.sessionId;
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to create session");
+        return null;
+      }
+    },
+    [refresh],
+  );
 
-  const cancel = useCallback(async (id: string) => {
-    try {
-      await cancelClaudeSession(id);
-      await refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to cancel session");
-    }
-  }, [refresh]);
+  const cancel = useCallback(
+    async (id: string) => {
+      try {
+        await cancelClaudeSession(id);
+        await refresh();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to cancel session");
+      }
+    },
+    [refresh],
+  );
 
-  const remove = useCallback(async (id: string) => {
-    try {
-      await deleteClaudeSession(id);
-      await refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete session");
-    }
-  }, [refresh]);
+  const remove = useCallback(
+    async (id: string) => {
+      try {
+        await deleteClaudeSession(id);
+        await refresh();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to delete session");
+      }
+    },
+    [refresh],
+  );
 
   const activeCount = sessions.filter((s) => s.status === "running").length;
 
@@ -965,6 +992,7 @@ git commit -m "feat(claude): add frontend API client, WebSocket hook, and sessio
 ## Task 5: Settings UI — AI Assistance Section
 
 **Files:**
+
 - Modify: `src/views/settings/SettingsView.tsx`
 
 - [ ] **Step 1: Add the AI Assistance section to SettingsView**
@@ -989,7 +1017,9 @@ const EMPTY_SETTINGS: AppSettings = {
 Add a state for Claude CLI detection status:
 
 ```typescript
-const [claudeDetected, setClaudeDetected] = useState<{ found: boolean; version: string } | null>(null);
+const [claudeDetected, setClaudeDetected] = useState<{ found: boolean; version: string } | null>(
+  null,
+);
 ```
 
 Add a detection function:
@@ -1011,20 +1041,32 @@ const detectClaudeCli = async () => {
 Add the UI card after the existing settings columns (before the closing `</div>`). Place it as a full-width row below the existing GitHub/JIRA columns:
 
 ```tsx
-{/* AI Assistance Section */}
+{
+  /* AI Assistance Section */
+}
 <Row className="mt-4">
   <Col lg={8}>
     <Card className="border-0 shadow-sm">
       <Card.Body>
-        <h6 className="text-uppercase text-secondary-custom mb-3" style={{ fontSize: "0.6875rem", letterSpacing: "0.5px" }}>
+        <h6
+          className="text-uppercase text-secondary-custom mb-3"
+          style={{ fontSize: "0.6875rem", letterSpacing: "0.5px" }}
+        >
           AI Assistance
         </h6>
 
         {/* Main toggle */}
-        <div className="d-flex align-items-center justify-content-between p-3 rounded mb-3" style={{ background: "var(--color-bg-hover)" }}>
+        <div
+          className="d-flex align-items-center justify-content-between p-3 rounded mb-3"
+          style={{ background: "var(--color-bg-hover)" }}
+        >
           <div>
-            <div style={{ fontSize: "0.875rem", fontWeight: 600 }}>Enable AI assistance through Claude CLI</div>
-            <div className="text-secondary-custom" style={{ fontSize: "0.75rem" }}>Allow dev-home to run Claude CLI commands to review PRs, fix issues, and more</div>
+            <div style={{ fontSize: "0.875rem", fontWeight: 600 }}>
+              Enable AI assistance through Claude CLI
+            </div>
+            <div className="text-secondary-custom" style={{ fontSize: "0.75rem" }}>
+              Allow dev-home to run Claude CLI commands to review PRs, fix issues, and more
+            </div>
           </div>
           <Form.Check
             type="switch"
@@ -1036,7 +1078,9 @@ Add the UI card after the existing settings columns (before the closing `</div>`
 
         {/* Sub-settings (visible when enabled) */}
         {formState.claudeEnabled && (
-          <div style={{ borderLeft: "2px solid var(--color-accent)", paddingLeft: 16, marginLeft: 4 }}>
+          <div
+            style={{ borderLeft: "2px solid var(--color-accent)", paddingLeft: 16, marginLeft: 4 }}
+          >
             <Form.Group className="mb-3">
               <Form.Label style={labelStyle}>Claude CLI Path</Form.Label>
               <div className="d-flex gap-2">
@@ -1080,19 +1124,33 @@ Add the UI card after the existing settings columns (before the closing `</div>`
                 min={1}
                 max={10}
                 value={formState.claudeMaxConcurrentSessions}
-                onChange={(e) => setFormState((prev) => ({ ...prev, claudeMaxConcurrentSessions: parseInt(e.target.value) || 3 }))}
+                onChange={(e) =>
+                  setFormState((prev) => ({
+                    ...prev,
+                    claudeMaxConcurrentSessions: parseInt(e.target.value) || 3,
+                  }))
+                }
                 style={{ width: 80 }}
               />
             </Form.Group>
 
             {/* Status indicator */}
             {claudeDetected && (
-              <div className="d-flex align-items-center gap-2 p-2 rounded" style={{ background: "var(--color-bg-hover)", fontSize: "0.8rem" }}>
-                <span style={{
-                  width: 8, height: 8, borderRadius: "50%",
-                  background: claudeDetected.found ? "var(--color-status-success)" : "var(--color-status-danger)",
-                  display: "inline-block",
-                }} />
+              <div
+                className="d-flex align-items-center gap-2 p-2 rounded"
+                style={{ background: "var(--color-bg-hover)", fontSize: "0.8rem" }}
+              >
+                <span
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: "50%",
+                    background: claudeDetected.found
+                      ? "var(--color-status-success)"
+                      : "var(--color-status-danger)",
+                    display: "inline-block",
+                  }}
+                />
                 {claudeDetected.found
                   ? `Claude CLI detected — version ${claudeDetected.version}`
                   : "Claude CLI not found at the specified path"}
@@ -1103,7 +1161,7 @@ Add the UI card after the existing settings columns (before the closing `</div>`
       </Card.Body>
     </Card>
   </Col>
-</Row>
+</Row>;
 ```
 
 Also add the `apiClient` import at the top of the file:
@@ -1147,6 +1205,7 @@ git commit -m "feat(claude): add AI Assistance settings section with CLI detecti
 ## Task 6: Claude Action Dropdown Component
 
 **Files:**
+
 - Create: `src/components/ClaudeActionDropdown.tsx`
 - Create: `src/components/ClaudeActionDropdown.css`
 
@@ -1184,7 +1243,11 @@ const ACTION_CONFIG: {
   { action: "review", icon: IconSearch, description: "Analyze code changes & leave comments" },
   { action: "address_comments", icon: IconMessageDots, description: "Fix issues raised in review" },
   { action: "fix_ci", icon: IconTool, description: "Investigate & fix failing checks" },
-  { action: "summarize", icon: IconFileDescription, description: "Generate PR description & summary" },
+  {
+    action: "summarize",
+    icon: IconFileDescription,
+    description: "Generate PR description & summary",
+  },
   { action: "custom", icon: IconTerminal, description: "Tell Claude what to do" },
 ];
 
@@ -1196,10 +1259,7 @@ function getSuggestedAction(pr: GitHubPR): ClaudeAction | null {
   return null;
 }
 
-export const ClaudeActionDropdown: React.FC<ClaudeActionDropdownProps> = ({
-  pr,
-  onAction,
-}) => {
+export const ClaudeActionDropdown: React.FC<ClaudeActionDropdownProps> = ({ pr, onAction }) => {
   const [showCustomPrompt, setShowCustomPrompt] = useState(false);
   const [customPrompt, setCustomPrompt] = useState("");
   const suggested = getSuggestedAction(pr);
@@ -1223,11 +1283,7 @@ export const ClaudeActionDropdown: React.FC<ClaudeActionDropdownProps> = ({
   return (
     <>
       <Dropdown onClick={(e) => e.stopPropagation()}>
-        <Dropdown.Toggle
-          size="sm"
-          variant="outline-primary"
-          className="claude-action-toggle"
-        >
+        <Dropdown.Toggle size="sm" variant="outline-primary" className="claude-action-toggle">
           Claude
         </Dropdown.Toggle>
 
@@ -1254,12 +1310,7 @@ export const ClaudeActionDropdown: React.FC<ClaudeActionDropdownProps> = ({
         </Dropdown.Menu>
       </Dropdown>
 
-      <Modal
-        show={showCustomPrompt}
-        onHide={() => setShowCustomPrompt(false)}
-        centered
-        size="lg"
-      >
+      <Modal show={showCustomPrompt} onHide={() => setShowCustomPrompt(false)} centered size="lg">
         <Modal.Header closeButton>
           <Modal.Title style={{ fontSize: "1rem" }}>Custom Claude Prompt</Modal.Title>
         </Modal.Header>
@@ -1279,15 +1330,18 @@ export const ClaudeActionDropdown: React.FC<ClaudeActionDropdownProps> = ({
               }
             }}
           />
-          <Form.Text className="text-secondary-custom">
-            Press Cmd+Enter to submit
-          </Form.Text>
+          <Form.Text className="text-secondary-custom">Press Cmd+Enter to submit</Form.Text>
         </Modal.Body>
         <Modal.Footer>
           <Button variant="secondary" size="sm" onClick={() => setShowCustomPrompt(false)}>
             Cancel
           </Button>
-          <Button variant="primary" size="sm" onClick={handleCustomSubmit} disabled={!customPrompt.trim()}>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={handleCustomSubmit}
+            disabled={!customPrompt.trim()}
+          >
             Run
           </Button>
         </Modal.Footer>
@@ -1366,6 +1420,7 @@ git commit -m "feat(claude): add ClaudeActionDropdown component with context-awa
 ## Task 7: Claude Sessions View
 
 **Files:**
+
 - Create: `src/views/claude/ClaudeSessionsView.tsx`
 - Create: `src/views/claude/ClaudeSessionsView.css`
 
@@ -1430,7 +1485,9 @@ export const ClaudeSessionsView: React.FC<ClaudeSessionsViewProps> = ({
   return (
     <div>
       <div className="d-flex align-items-center justify-content-between mb-3">
-        <h5 className="mb-0" style={{ fontSize: "1rem", fontWeight: 600 }}>Claude Sessions</h5>
+        <h5 className="mb-0" style={{ fontSize: "1rem", fontWeight: 600 }}>
+          Claude Sessions
+        </h5>
       </div>
 
       {/* Filter tabs */}
@@ -1470,9 +1527,7 @@ export const ClaudeSessionsView: React.FC<ClaudeSessionsViewProps> = ({
       {!loading && filteredSessions.length === 0 && (
         <div className="text-center py-5 text-secondary-custom">
           <p>No {filter === "all" ? "" : filter} sessions</p>
-          <p style={{ fontSize: "0.8rem" }}>
-            Use the Claude button on a PR to start a session
-          </p>
+          <p style={{ fontSize: "0.8rem" }}>Use the Claude button on a PR to start a session</p>
         </div>
       )}
 
@@ -1493,7 +1548,13 @@ export const ClaudeSessionsView: React.FC<ClaudeSessionsViewProps> = ({
                 </Badge>
                 {session.status !== "running" && (
                   <Badge
-                    bg={session.status === "completed" ? "success" : session.status === "cancelled" ? "warning" : "danger"}
+                    bg={
+                      session.status === "completed"
+                        ? "success"
+                        : session.status === "cancelled"
+                          ? "warning"
+                          : "danger"
+                    }
                     style={{ fontSize: "0.65rem" }}
                   >
                     {session.status.charAt(0).toUpperCase() + session.status.slice(1)}
@@ -1534,9 +1595,7 @@ export const ClaudeSessionsView: React.FC<ClaudeSessionsViewProps> = ({
               PR #{session.prNumber}: {session.prTitle}
             </div>
             {session.lastOutputLine && (
-              <div className="claude-session-preview">
-                ▶ {session.lastOutputLine}
-              </div>
+              <div className="claude-session-preview">▶ {session.lastOutputLine}</div>
             )}
             <div className="text-secondary-custom" style={{ fontSize: "0.7rem", marginTop: 4 }}>
               {session.status === "running"
@@ -1558,11 +1617,7 @@ interface SessionDetailViewProps {
   onCancel: () => void;
 }
 
-const SessionDetailView: React.FC<SessionDetailViewProps> = ({
-  session,
-  onBack,
-  onCancel,
-}) => {
+const SessionDetailView: React.FC<SessionDetailViewProps> = ({ session, onBack, onCancel }) => {
   const { output, done, exitCode, duration, sendInput } = useClaudeWebSocket(session.id);
   const [inputValue, setInputValue] = useState("");
   const outputRef = useRef<HTMLDivElement>(null);
@@ -1752,13 +1807,23 @@ const SessionDetailView: React.FC<SessionDetailViewProps> = ({
 }
 
 @keyframes claude-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.4; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
 }
 
 @keyframes claude-blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
 }
 ```
 
@@ -1774,6 +1839,7 @@ git commit -m "feat(claude): add ClaudeSessionsView with list and detail views"
 ## Task 8: Wire Everything Into App.tsx and PRTable
 
 **Files:**
+
 - Modify: `src/App.tsx`
 - Modify: `src/components/PRTable.tsx`
 
@@ -1845,67 +1911,73 @@ In the sidebar items array, add the Claude entry after the `pomodoro` entry (bef
 In the view rendering section (inside the `<div className="tab-content-area">` switch), add the Claude view:
 
 ```tsx
-{effectiveTab === "claude" && (
-  <ClaudeSessionsView
-    sessions={claudeSessions}
-    loading={claudeLoading}
-    onCancel={cancelClaudeSession}
-    onDelete={removeClaudeSession}
-  />
-)}
+{
+  effectiveTab === "claude" && (
+    <ClaudeSessionsView
+      sessions={claudeSessions}
+      loading={claudeLoading}
+      onCancel={cancelClaudeSession}
+      onDelete={removeClaudeSession}
+    />
+  );
+}
 ```
 
 Also pass `claudeEnabled`, `createClaudeSession`, and `setActiveTab` to the PR views. Update the `PRsView` usage:
 
 ```tsx
-{effectiveTab === "prs" && (
-  <PRsView
-    openPRs={openPRs}
-    loading={loading}
-    jiraIssues={jiraIssues}
-    jiraBaseUrl={jiraBaseUrl}
-    configured={configured}
-    refreshKey={refreshKey}
-    claudeEnabled={claudeEnabled}
-    onClaudeAction={(action, pr, customPrompt) => {
-      createClaudeSession({
-        prNumber: pr.number,
-        repoFullName: pr.repo_full_name,
-        prTitle: pr.title,
-        action,
-        customPrompt,
-      }).then((sessionId) => {
-        if (sessionId) setActiveTab("claude");
-      });
-    }}
-  />
-)}
+{
+  effectiveTab === "prs" && (
+    <PRsView
+      openPRs={openPRs}
+      loading={loading}
+      jiraIssues={jiraIssues}
+      jiraBaseUrl={jiraBaseUrl}
+      configured={configured}
+      refreshKey={refreshKey}
+      claudeEnabled={claudeEnabled}
+      onClaudeAction={(action, pr, customPrompt) => {
+        createClaudeSession({
+          prNumber: pr.number,
+          repoFullName: pr.repo_full_name,
+          prTitle: pr.title,
+          action,
+          customPrompt,
+        }).then((sessionId) => {
+          if (sessionId) setActiveTab("claude");
+        });
+      }}
+    />
+  );
+}
 ```
 
 Do the same for the reviews tab:
 
 ```tsx
-{effectiveTab === "reviews" && (
-  <PRTable
-    prs={reviewRequests}
-    loading={loading}
-    jiraIssues={jiraIssues}
-    variant="review-requests"
-    jiraBaseUrl={jiraBaseUrl}
-    claudeEnabled={claudeEnabled}
-    onClaudeAction={(action, pr, customPrompt) => {
-      createClaudeSession({
-        prNumber: pr.number,
-        repoFullName: pr.repo_full_name,
-        prTitle: pr.title,
-        action,
-        customPrompt,
-      }).then((sessionId) => {
-        if (sessionId) setActiveTab("claude");
-      });
-    }}
-  />
-)}
+{
+  effectiveTab === "reviews" && (
+    <PRTable
+      prs={reviewRequests}
+      loading={loading}
+      jiraIssues={jiraIssues}
+      variant="review-requests"
+      jiraBaseUrl={jiraBaseUrl}
+      claudeEnabled={claudeEnabled}
+      onClaudeAction={(action, pr, customPrompt) => {
+        createClaudeSession({
+          prNumber: pr.number,
+          repoFullName: pr.repo_full_name,
+          prTitle: pr.title,
+          action,
+          customPrompt,
+        }).then((sessionId) => {
+          if (sessionId) setActiveTab("claude");
+        });
+      }}
+    />
+  );
+}
 ```
 
 Update the `saveSettings` callback passed to `SettingsView` to refresh `claudeEnabled`:
@@ -1969,26 +2041,32 @@ In the table body, after the existing cells in each PR row, add the Claude actio
 The cleanest approach: add a conditional last `<td>` at the end of each row. In the row rendering (there are two places — the grouped rows and ungrouped rows), add after the last `renderCell()` call:
 
 ```tsx
-{claudeEnabled && onClaudeAction && (
-  <td style={{ textAlign: "right", width: 90 }}>
-    <ClaudeActionDropdown
-      pr={pr}
-      onAction={(action, customPrompt) => onClaudeAction(action, pr, customPrompt)}
-    />
-  </td>
-)}
+{
+  claudeEnabled && onClaudeAction && (
+    <td style={{ textAlign: "right", width: 90 }}>
+      <ClaudeActionDropdown
+        pr={pr}
+        onAction={(action, customPrompt) => onClaudeAction(action, pr, customPrompt)}
+      />
+    </td>
+  );
+}
 ```
 
 Also add a corresponding `<th>` in the header:
 
 ```tsx
-{claudeEnabled && <th style={{ width: 90 }}></th>}
+{
+  claudeEnabled && <th style={{ width: 90 }}></th>;
+}
 ```
 
 And a `<col>` in the `<colgroup>`:
 
 ```tsx
-{claudeEnabled && <col style={{ width: "90px" }} />}
+{
+  claudeEnabled && <col style={{ width: "90px" }} />;
+}
 ```
 
 Make sure to also add `colSpan` +1 to the ticket group header `<td>` when `claudeEnabled` is true:
@@ -2011,8 +2089,8 @@ onClaudeAction?: (action: ClaudeAction, pr: GitHubPR, customPrompt?: string) => 
 Pass to each `<PRTable>` inside:
 
 ```tsx
-claudeEnabled={claudeEnabled}
-onClaudeAction={onClaudeAction}
+claudeEnabled = { claudeEnabled };
+onClaudeAction = { onClaudeAction };
 ```
 
 - [ ] **Step 4: Commit**

@@ -87,22 +87,22 @@ The same summary is in the app: open **Settings → Integrations** and click **W
 
 Create a token at https://github.com/settings/tokens. A **classic** token is recommended, with these scopes:
 
-| Scope (classic token) | Why it's needed |
-|---|---|
-| `repo` | Read PRs, commits, check statuses and review threads across public and private repos, and use the **Merge**, **Approve** and **Request review** buttons |
-| `read:org` | List organization members, teams and repositories (Teams, All PRs and the team picker in **Request review**) |
-| `notifications` | Read your GitHub notifications (mentions and review requests) for the Comments tab |
+| Scope (classic token) | Why it's needed                                                                                                                                         |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `repo`                | Read PRs, commits, check statuses and review threads across public and private repos, and use the **Merge**, **Approve** and **Request review** buttons |
+| `read:org`            | List organization members, teams and repositories (Teams, All PRs and the team picker in **Request review**)                                            |
+| `notifications`       | Read your GitHub notifications (mentions and review requests) for the Comments tab                                                                      |
 
 A **fine-grained** token also works, with these permissions:
 
-| Permission | Access | Why it's needed |
-|---|---|---|
-| Pull requests | Read and write | Search and read PRs; approve PRs, request reviewers and merge |
-| Contents | Read and write | Read repository contents and branch rules; merge PRs |
-| Checks | Read | Read CI check runs on PRs |
-| Commit statuses | Read | Read commit statuses on PRs |
-| Metadata | Read | Required for all fine-grained tokens |
-| Members | Read (organization) | List organization members and teams |
+| Permission      | Access              | Why it's needed                                               |
+| --------------- | ------------------- | ------------------------------------------------------------- |
+| Pull requests   | Read and write      | Search and read PRs; approve PRs, request reviewers and merge |
+| Contents        | Read and write      | Read repository contents and branch rules; merge PRs          |
+| Checks          | Read                | Read CI check runs on PRs                                     |
+| Commit statuses | Read                | Read commit statuses on PRs                                   |
+| Metadata        | Read                | Required for all fine-grained tokens                          |
+| Members         | Read (organization) | List organization members and teams                           |
 
 Without write access, everything except the **Merge**, **Approve** and **Request review** buttons still works. **Approve** and **Request review** need **Pull requests** write; **Merge** needs **Contents** write as well.
 
@@ -112,11 +112,11 @@ GitHub's notifications API doesn't accept fine-grained tokens, so the **Comments
 
 Create an API token at https://id.atlassian.com/manage-profile/security/api-tokens. Use a regular API token, not a scoped one: Dev Home calls your `*.atlassian.net` site directly, and scoped tokens only work through the `api.atlassian.com` gateway. The token has the same permissions as your Atlassian account, which needs:
 
-| Capability | Why it's needed |
-|---|---|
-| Browse projects | Search for issues, boards and sprints |
-| Browse issues | Read issue details (summary, status, priority and so on) |
-| Read comments | Fetch comments on issues to find mentions of you |
+| Capability      | Why it's needed                                          |
+| --------------- | -------------------------------------------------------- |
+| Browse projects | Search for issues, boards and sprints                    |
+| Browse issues   | Read issue details (summary, status, priority and so on) |
+| Read comments   | Fetch comments on issues to find mentions of you         |
 
 No Jira write permissions are needed. The app only reads data from Jira, and the Jira proxy only forwards read-only endpoints. GitHub is where the app writes, and only when you click **Merge**, **Approve** or **Request review**.
 

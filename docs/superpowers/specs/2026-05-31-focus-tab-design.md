@@ -11,12 +11,14 @@ Out of scope for this iteration: personal-usage metrics, reminders/notifications
 ## Architecture
 
 **Frontend (Electron renderer / React):**
+
 - `src/components/FocusView.tsx` — the tab UI
 - `src/hooks/useFocus.ts` — state hook; consumes already-loaded data from `useDashboard` + `useNotes` and merges in pin/snooze state
 - `src/services/focus.ts` — pure functions: `mergeSources(...)`, `scoreItems(...)`, snooze preset helpers. No I/O — easy to unit test.
 - `src/services/focusApi.ts` — thin client for the new endpoints
 
 **Backend (Express / better-sqlite3):**
+
 - `server/src/routes/focus.ts` — REST endpoints for pin/snooze state
 - New migration in `server/src/db.ts` to add the `focus_state` table
 
@@ -37,6 +39,7 @@ CREATE INDEX IF NOT EXISTS idx_focus_state_snoozed ON focus_state(snoozed_until)
 ```
 
 `item_id` is a composite string so the server doesn't need to know the source schema:
+
 - `pr:<owner>/<repo>#<number>` (for both your PRs and review requests)
 - `jira:<KEY-123>`
 - `mention:jira:<commentId>` / `mention:gh:<id>`
@@ -47,17 +50,17 @@ Pin and snooze are independent fields — both can be set, both can be cleared.
 ## FocusItem (client-side type, `src/services/focus.ts`)
 
 ```ts
-type FocusKind = 'pr-mine' | 'pr-review' | 'jira' | 'mention' | 'note';
+type FocusKind = "pr-mine" | "pr-review" | "jira" | "mention" | "note";
 
 type FocusItem = {
-  id: string;            // composite id (see Data Model)
+  id: string; // composite id (see Data Model)
   kind: FocusKind;
   title: string;
   url?: string;
-  updatedAt: number;     // epoch ms
+  updatedAt: number; // epoch ms
   signals: {
     ageDays: number;
-    jiraPriority?: 'Highest' | 'High' | 'Medium' | 'Low' | 'Lowest';
+    jiraPriority?: "Highest" | "High" | "Medium" | "Low" | "Lowest";
     ciFailing?: boolean;
     isReviewRequested?: boolean;
     isMention?: boolean;
@@ -72,6 +75,7 @@ type FocusItem = {
 All weights are constants at the top of `src/services/focus.ts` so they can be tuned without code archaeology.
 
 Base score by kind:
+
 - `pr-review` (review requested of you): **50**
 - `mention`: **45**
 - `jira`: **10–60** depending on `jiraPriority` (Highest 60, High 50, Medium 30, Low 15, Lowest 10; missing → 25)
@@ -79,6 +83,7 @@ Base score by kind:
 - `note`: **20**
 
 Modifiers:
+
 - `+ ageDays * 2`, capped at `+40`
 - `+30` if `ciFailing` (only applies to `pr-mine`)
 - `+1000` if pinned (forces to the Pinned section, which is rendered first regardless of score)
@@ -102,7 +107,7 @@ Follow the existing route style in `server/src/routes/notes.ts` for handler stru
 
 **`FocusView.tsx` layout (top-to-bottom, all sections collapsible):**
 
-1. **📌 Pinned** — always rendered, even when empty. Empty hint: *"Pin items you want to focus on today."*
+1. **📌 Pinned** — always rendered, even when empty. Empty hint: _"Pin items you want to focus on today."_
 2. **🔥 Top priority** — top 5 by score, excluding pinned
 3. **Everything else** — the remaining ranked items
 4. **💤 Snoozed (N)** — collapsed by default; expanding shows snoozed items with un-snooze action and "wakes at" timestamp
@@ -110,6 +115,7 @@ Follow the existing route style in `server/src/routes/notes.ts` for handler stru
 **Header strip:** "Focus" title, total active count, and a small "Why these?" info popover that lists the scoring weights (so the ranking stays transparent).
 
 **Row layout:**
+
 - Left: kind icon + title (clicking title opens `url` in default browser via existing electron handler)
 - Middle: signal chips — `age 3d`, `CI failing`, `P1`, `mention`
 - Right: action cluster — **Pin/Unpin**, **Snooze ▾** (presets: `4h`, `Tomorrow 9am`, `Next Monday`, `Custom…`), **Open**
@@ -137,15 +143,18 @@ Follow the existing route style in `server/src/routes/notes.ts` for handler stru
 ## Testing / Verification
 
 **Unit tests (`src/services/focus.test.ts`):**
+
 - `scoreItems` — pinned floats to top; snoozed excluded; age modifier caps at +40; JIRA priority maps to the right base score; CI-failing adds +30 only to `pr-mine`
 - `mergeSources` — composite IDs are unique across kinds; same JIRA appearing in `jiraIssues` and as a `mention` produces two rows (different IDs)
 
 **Server (`server/src/routes/focus.test.ts` if test infra exists; otherwise document curl commands in PR):**
+
 - `POST /api/focus/pin` then `GET /api/focus/state` round-trips
 - `POST /api/focus/snooze` with `until: null` clears the snooze
 - GC removes rows older than 90 days with no pin and no future snooze
 
 **Manual end-to-end:**
+
 1. `yarn dev`
 2. Open the new Focus tab — verify list renders, items ranked top-down, signal chips show
 3. Pin a PR → it jumps to Pinned section

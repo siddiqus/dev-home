@@ -67,19 +67,19 @@ Added as appended migrations in `server/src/db.ts` (append-only convention; neve
 
 **`teams`**
 
-| column           | type    | notes                                  |
-|------------------|---------|----------------------------------------|
-| `id`             | INTEGER | PK autoincrement                       |
-| `name`           | TEXT    | not null                               |
-| `jira_board_id`  | INTEGER | nullable — the selected Scrum board    |
-| `jira_board_name`| TEXT    | nullable — cached for display          |
-| `created_at`     | TEXT    | default `datetime('now')`              |
-| `updated_at`     | TEXT    | default `datetime('now')`              |
+| column            | type    | notes                               |
+| ----------------- | ------- | ----------------------------------- |
+| `id`              | INTEGER | PK autoincrement                    |
+| `name`            | TEXT    | not null                            |
+| `jira_board_id`   | INTEGER | nullable — the selected Scrum board |
+| `jira_board_name` | TEXT    | nullable — cached for display       |
+| `created_at`      | TEXT    | default `datetime('now')`           |
+| `updated_at`      | TEXT    | default `datetime('now')`           |
 
 **`team_members`**
 
 | column            | type    | notes                                       |
-|-------------------|---------|---------------------------------------------|
+| ----------------- | ------- | ------------------------------------------- |
 | `id`              | INTEGER | PK autoincrement                            |
 | `team_id`         | INTEGER | FK → teams.id (cascade delete at app level) |
 | `display_name`    | TEXT    | not null — from the Jira user picked        |
@@ -149,8 +149,8 @@ New router `server/src/routes/teams.ts`, mounted `app.use("/api/teams", teamsRou
    `mapGraphQLPr` shape.
 5. **Link PRs → tickets** with `extractTicket(pr.title)`.
 6. **Partition PRs:**
-   - *in-sprint* — linked ticket key ∈ the sprint issue set.
-   - *off-board* — no ticket key, **or** ticket key ∉ the sprint (includes tickets from
+   - _in-sprint_ — linked ticket key ∈ the sprint issue set.
+   - _off-board_ — no ticket key, **or** ticket key ∉ the sprint (includes tickets from
      other projects). Restricted to the last 2 weeks.
 7. **Compute** per-member counts (tickets by status category; PRs created) for the workload
    bars.
@@ -223,8 +223,8 @@ the section stack:
    status mapping from `src/hooks/useKanban.ts` — but **not** the DnD `KanbanBoard`
    component (which is coupled to write actions). A lightweight read-only board component is
    built for this.
-5. **Off-board PRs** — highlighted section; last 2 weeks; each row flags *no ticket* vs
-   *ticket in another project*.
+5. **Off-board PRs** — highlighted section; last 2 weeks; each row flags _no ticket_ vs
+   _ticket in another project_.
 
 ### UI conventions
 

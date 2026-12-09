@@ -15,15 +15,15 @@ existing notes feature, reusing the notes table, API, hook, context, and UI.
 
 ## Decisions
 
-| Question | Decision |
-|----------|----------|
-| Timer model | **Scheduled** absolute date/time (alarm/calendar model), not a countdown |
-| Firing action | **Both** — native desktop notification + in-app surfacing |
-| Data model | **Extend notes** with a `remind_at` field (no new entity/table) |
-| Recurrence | **One-time only** |
-| Post-fire behavior | **Stays active until resolved** (overdue reminders keep surfacing) |
-| Firing mechanism | **Client-side scheduler** (React hook, mounted app-wide) |
-| Editor control | Native `datetime-local` input + quick presets — kept simple |
+| Question           | Decision                                                                 |
+| ------------------ | ------------------------------------------------------------------------ |
+| Timer model        | **Scheduled** absolute date/time (alarm/calendar model), not a countdown |
+| Firing action      | **Both** — native desktop notification + in-app surfacing                |
+| Data model         | **Extend notes** with a `remind_at` field (no new entity/table)          |
+| Recurrence         | **One-time only**                                                        |
+| Post-fire behavior | **Stays active until resolved** (overdue reminders keep surfacing)       |
+| Firing mechanism   | **Client-side scheduler** (React hook, mounted app-wide)                 |
+| Editor control     | Native `datetime-local` input + quick presets — kept simple              |
 
 ## Out of scope (YAGNI)
 
@@ -91,9 +91,9 @@ Unchanged and reused as-is: `useNotes`, `src/services/notes.ts`, `NoteCard`,
 - Add a derived, exported value to the hook's return (and therefore to `NotesApi`
   via context, alongside the existing `unresolvedNotes`):
   - `reminderNotes` = notes with `remind_at != null`.
-  This keeps "which notes are reminders" available everywhere through the context
-  with no extra fetch. The *live due count* is produced by the scheduler (below),
-  because it depends on the current time, not just the notes array.
+    This keeps "which notes are reminders" available everywhere through the context
+    with no extra fetch. The _live due count_ is produced by the scheduler (below),
+    because it depends on the current time, not just the notes array.
 
 ### 4. Firing — `src/hooks/useReminderScheduler.ts`, called in `App.tsx`
 

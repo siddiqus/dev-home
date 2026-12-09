@@ -44,22 +44,29 @@ Spec: §5.5, §7 (refactors), §9 `signals.test.ts`.
 Files: modify `src/views/workday/buildFocus.ts` (export `selfNeeds`, `failingChecks`, and `diffSize` if useful — no logic change); create `src/views/workdayV2/types.ts`, `src/views/workdayV2/signals.ts`, `src/views/workdayV2/signals.test.ts`.
 
 Produces (consumed by Task 2+):
+
 ```ts
 // types.ts — the spec §6.2 interfaces: Signal, DeckPR, DeckTicket, DeckData, plus
 export interface DeckInputs {
-  openPRs: GitHubPR[]; reviewRequests: GitHubPR[]; reviewingPRs: GitHubPR[];
-  assignedIssues: JiraIssue[]; allIssues: JiraIssue[];
-  githubMentions: GitHubComment[]; jiraMentions: JiraComment[]; notes: Note[];
+  openPRs: GitHubPR[];
+  reviewRequests: GitHubPR[];
+  reviewingPRs: GitHubPR[];
+  assignedIssues: JiraIssue[];
+  allIssues: JiraIssue[];
+  githubMentions: GitHubComment[];
+  jiraMentions: JiraComment[];
+  notes: Note[];
 }
 // signals.ts
 export const MAX_CHIPS = 4;
 export const PRIORITY: Record<BadgeVariant, number>; // danger 0, warning 1, info 2, success 3, purple 4, neutral 5 (lower = needs me more)
-export function mySignals(pr: GitHubPR, now: Date): Signal[];        // spec §5.5 "My PRs", worst first
+export function mySignals(pr: GitHubPR, now: Date): Signal[]; // spec §5.5 "My PRs", worst first
 export function reviewSignals(pr: GitHubPR, requested: boolean): Signal[]; // spec §5.5 "PRs I'm reviewing"
-export function prPriority(signals: Signal[]): number;               // PRIORITY of worst signal; neutral if none
+export function prPriority(signals: Signal[]): number; // PRIORITY of worst signal; neutral if none
 export function visibleChips(signals: Signal[]): { shown: Signal[]; more: Signal[] }; // cut at MAX_CHIPS
-export function headline(signals: Signal[]): string;                 // label of worst non-context signal (rail status line)
+export function headline(signals: Signal[]): string; // label of worst non-context signal (rail status line)
 ```
+
 Rules: one signal per table row in §5.5 using the exact labels (`✗ CI failing: <checks>`, `✗ Conflict with <base>`, `✗ Changes requested · N threads`, `N open threads`, `No reviewer`, `✓ Ready to merge`, `✓ Approved · <who>`, `In merge queue`, `⏳ Waiting on <reviewers> · <age>`, `Draft`, `CI ✓` / `CI …`; review: `Re-requested by <author>`, `New commits since your review`, `Review requested · +A −D`). Derive conditions from `selfNeeds`/`ACTIONABLE_REASONS`, `readyToMerge`, `ciFailing`, `reviewingState` — don't re-derive. Draft suppresses review signals. CI context chip is never the only chip and has tone `neutral` with lowest priority among chips. Use real `GitHubPR` field names (check `src/types`); if a field the spec names differs (e.g. `noReviewer`), use the real helper/field and note it in the report.
 
 Tests: every table row, draft suppression, `+N` cut-off (6 signals → 4 shown, 2 more), priority order, Approved-vs-Ready distinction, waiting chip only when nothing above applies.
@@ -73,23 +80,35 @@ Spec: §5.2, §5.3 (status line, review chip, stripe, key shortening), §5.4 (PR
 Files: create `src/views/workdayV2/buildDeck.ts`, `buildDeck.test.ts`.
 
 Produces:
+
 ```ts
-export interface DeckState {           // persisted shape minus `v` (Task 4 owns storage)
-  arrival: Record<string, number>; current: string[]; currentTickets: string[];
-  seen: Record<string, string>; closed: Record<string, string>;
-  selected: string | null; seeded: boolean;
+export interface DeckState {
+  // persisted shape minus `v` (Task 4 owns storage)
+  arrival: Record<string, number>;
+  current: string[];
+  currentTickets: string[];
+  seen: Record<string, string>;
+  closed: Record<string, string>;
+  selected: string | null;
+  seeded: boolean;
 }
 export const EMPTY_DECK_STATE: DeckState;
-export interface DeckStateUpdates {    // patch the hook applies (Task 4)
-  arrival?: Record<string, number>;     // new entries only
-  reopen?: string[];                   // ticket ids to delete from closed
-  dropCurrent?: string[];              // current ids whose PR left the deck
-  seen?: Record<string, string>;       // first-run seeding
+export interface DeckStateUpdates {
+  // patch the hook applies (Task 4)
+  arrival?: Record<string, number>; // new entries only
+  reopen?: string[]; // ticket ids to delete from closed
+  dropCurrent?: string[]; // current ids whose PR left the deck
+  seen?: Record<string, string>; // first-run seeding
   seeded?: true;
 }
-export function buildDeck(inputs: DeckInputs, state: DeckState, now: Date): DeckData & { stateUpdates: DeckStateUpdates };
+export function buildDeck(
+  inputs: DeckInputs,
+  state: DeckState,
+  now: Date,
+): DeckData & { stateUpdates: DeckStateUpdates };
 export function shortKey(key: string, deck: DeckTicket[]): string; // number only when every keyed ticket shares one prefix
 ```
+
 In this task `state` is honoured only for `current` flags on PRs/tickets; groups: everything goes in `open`, ordered by `state.arrival` when present else by oldest PR `created_at` (spec §8 phase 1). `stateUpdates.arrival` assigns new ids sequence numbers continuing from `max(existing)+1` in `created_at` order. `closed: []`, `unmatched: []` for now, `unseen` false, `unseenComment`/`note`/`jiraMention` null (Task 3 and Task 9 fill them). Collection: `openPRs` = mine; `reviewRequests` (requested); `reviewingPRs` only where `new_commits_since_review` and my latest review isn't APPROVED (use `reviewingState`). De-dup by `html_url`, mine wins. Ticketless PR → id `pr:<html_url>`, title `repoRef(pr) + " " + title`. "No PR yet" tickets: in-progress tickets assigned to me without PRs (same rule v1 `workingOn` uses). Title = Jira summary (from `allIssues`/`assignedIssues`) else `titleWithoutKey(firstPR.title, key)`. `status` = `#<n> <headline>` of top PR plus ` · N new comments` (count wired in Task 3), or `No PR yet`. `stripe` = worst tone; `reviewOnly` when every PR is a review PR. `counts.tickets/current`.
 
 Tests: the first eight `buildDeck.test.ts` bullets in spec §9, plus key shortening both ways, plus arrival stability across re-sorted inputs.
@@ -103,6 +122,7 @@ Spec: §5.3 group order, §5.6, §5.8, §5.9, §6.2 step 5, §9 remaining `build
 Files: modify `buildDeck.ts`, `buildDeck.test.ts`.
 
 Behaviour:
+
 - `current` group = tickets with any current item, ordered by `state.currentTickets` (ids not listed go last in arrival order). `open` = rest by arrival. `closed` = ids in `state.closed`, most recently closed first, unless reopened.
 - Reopen (derived, also emitted in `stateUpdates.reopen`): any PR `updated_at > closedAt`, or a PR id on the ticket that has no `seen` entry and no prior arrival-time knowledge (a newly joined PR — treat "PR `created_at` or review-request newer than closedAt" as the rule; document choice in a comment).
 - `dropCurrent`: `pr:<url>` entries in `state.current` whose PR is no longer in the deck; `ticket:<KEY>` entries whose ticket has left.
@@ -123,20 +143,22 @@ Spec: §6.3, §9 `useDeckState.test.ts`.
 Files: create `src/views/workdayV2/useDeckState.ts`, `useDeckState.test.ts`.
 
 Produces:
+
 ```ts
 export const DECK_STATE_KEY = "dev-home-workday-v2";
 export const ARRIVAL_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export function useDeckState(): {
   state: DeckState;
   toggleCurrent(itemId: string, ticketId: string): void; // maintains current + currentTickets (append on first, remove on last)
-  markSeen(entries: Record<string, string>): void;        // url|ticket:<KEY> → iso; never moves a value backwards
-  markUnread(prUrl: string): void;                        // delete seen entry
+  markSeen(entries: Record<string, string>): void; // url|ticket:<KEY> → iso; never moves a value backwards
+  markUnread(prUrl: string): void; // delete seen entry
   close(ticketId: string, at?: Date): void;
   reopen(ticketId: string): void;
   select(ticketId: string | null): void;
   applyUpdates(u: DeckStateUpdates, presentIds: string[], now: Date): void; // also prunes arrival ids absent > 30 days
 };
 ```
+
 Pruning needs last-seen-present times: store `lastPresent: Record<ticketId, iso>` as an extra field (ledger-approved addition; spec says "absent tabs are pruned after 30 days"). Reads tolerate missing/garbled/other-version JSON (fall back to empty). Writes batched: state updates through one `useState`, persisted in one `useEffect` after commit, so a refresh's `applyUpdates` causes one `localStorage.setItem`. `applyUpdates` with an empty patch must not change identity (no render loop).
 
 Tests: round-trip, version key/invalid JSON, toggleCurrent ordering both directions, markSeen monotonic, batching (spy on `setItem`: one call per applyUpdates), 30-day pruning.
@@ -155,13 +177,27 @@ export function useSeenTimer(cardId: string | null, onSeen: () => void): void;
 // starts a timer when cardId set and document.visibilityState === "visible"; restarts on cardId change;
 // pauses on visibilitychange→hidden, restarts on visible; calls onSeen once per card display.
 export interface DeckKeyHandlers {
-  next(): void; prev(): void; down(): void; up(): void; toggleCurrent(): void;
-  open(): void; openExternal(): void; note(): void; close(): void; unread(): void;
-  nextUpdated(): void; toggleOnlyCurrent(): void; refresh(): void;
-  palette(): void; focusMode(): void; standupMode(): void; help(): void;
+  next(): void;
+  prev(): void;
+  down(): void;
+  up(): void;
+  toggleCurrent(): void;
+  open(): void;
+  openExternal(): void;
+  note(): void;
+  close(): void;
+  unread(): void;
+  nextUpdated(): void;
+  toggleOnlyCurrent(): void;
+  refresh(): void;
+  palette(): void;
+  focusMode(): void;
+  standupMode(): void;
+  help(): void;
 }
 export function useDeckKeys(h: DeckKeyHandlers, opts: { enabled: boolean; blocked: boolean }): void;
 ```
+
 Key map exactly spec §5.12 (`g c` is a two-key sequence within ~1s; `⌘K`/`Ctrl+K` → palette works even while `blocked` is false and target is not typing; `⌘⏎` → openExternal; `F`/`S` match shift or not like v1). `blocked` = modal/drawer/note editor/palette open. Call `preventDefault` for handled keys (Space must not scroll). Ignore `e.repeat` for toggles. Never handle ⌘+digit.
 
 Tests: fake timers (marks after 1.5s, not when hidden, resets on card change); keys fire handlers, ignored in input/textarea/contenteditable, ignored when blocked, `g` then `c` sequence, ⌘1 not handled.
@@ -223,11 +259,23 @@ Spec: §5.11 typing + pasted links, §9 `deckSearch.test.ts`.
 Files: create `deckSearch.ts`, `deckSearch.test.ts`.
 
 ```ts
-export type LinkTarget = { kind: "pr"; repo: string; number: number; url: string } | { kind: "ticket"; key: string };
+export type LinkTarget =
+  | { kind: "pr"; repo: string; number: number; url: string }
+  | { kind: "ticket"; key: string };
 export function parseLink(query: string): LinkTarget | null; // GitHub PR URLs any sub-path/hash/query (via normalizeNoteRef), Jira /browse/KEY and ?selectedIssue=KEY, bare KEY
-export interface SearchResult { ticketId: string | null; pr: GitHubPR | null; ticketKey: string | null; label: string; sub: string; closed: boolean; score: number; external?: LinkTarget }
+export interface SearchResult {
+  ticketId: string | null;
+  pr: GitHubPR | null;
+  ticketKey: string | null;
+  label: string;
+  sub: string;
+  closed: boolean;
+  score: number;
+  external?: LinkTarget;
+}
 export function searchDeck(query: string, deck: DeckData): SearchResult[];
 ```
+
 Fuzzy (subsequence, case-insensitive) over key, summary, PR number (`1199`, `#1199`, `repo#1199`), PR title, author, requested reviewers, repo, branch. Exact key or number match ranks first. Closed tabs included with `closed: true`. A parsed link not in the deck returns a single result with `external` set.
 
 Tests: spec §9 `deckSearch.test.ts` bullets.

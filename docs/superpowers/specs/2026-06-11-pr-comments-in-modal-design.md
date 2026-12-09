@@ -41,7 +41,7 @@ Frontend caches response until modal closes
 **GraphQL query:** Fetches a single PR by repo + number, requesting:
 
 ```graphql
-query($owner: String!, $repo: String!, $number: Int!) {
+query ($owner: String!, $repo: String!, $number: Int!) {
   repository(owner: $owner, name: $repo) {
     pullRequest(number: $number) {
       comments(last: 100) {
@@ -51,7 +51,10 @@ query($owner: String!, $repo: String!, $number: Int!) {
           body
           createdAt
           updatedAt
-          author { login avatarUrl }
+          author {
+            login
+            avatarUrl
+          }
         }
       }
       reviewThreads(last: 100) {
@@ -64,7 +67,10 @@ query($owner: String!, $repo: String!, $number: Int!) {
               body
               createdAt
               updatedAt
-              author { login avatarUrl }
+              author {
+                login
+                avatarUrl
+              }
               path
               line
             }
@@ -100,8 +106,8 @@ interface ReviewComment {
   created_at: string;
   updated_at: string;
   user: { login: string; avatar_url: string };
-  path: string;        // e.g. "src/auth/oauth.ts"
-  line: number | null;  // line number, null if outdated
+  path: string; // e.g. "src/auth/oauth.ts"
+  line: number | null; // line number, null if outdated
   is_resolved: boolean;
 }
 ```
@@ -150,8 +156,8 @@ Add to `src/services/github.ts`:
 export async function fetchPRComments(
   owner: string,
   repo: string,
-  prNumber: number
-): Promise<PRCommentsResponse>
+  prNumber: number,
+): Promise<PRCommentsResponse>;
 ```
 
 Calls `GET /api/github/prs/${owner}/${repo}/${prNumber}/comments`.
@@ -181,16 +187,19 @@ Rendered when the Comments tab is active. Contains:
 Defaults to Conversation on first visit.
 
 **Conversation comment card:**
+
 - Row 1: Avatar (20px circle) + author name (bold) + relative timestamp + right-aligned "↗ GitHub" link
 - Row 2+: Full comment body rendered with ReactMarkdown (same setup as the description: `remarkBreaks` plugin)
 
 **Review comment card:**
+
 - Row 1: `file:line` badge (monospace, muted background) + right-aligned "↗ GitHub" link
 - Row 2: Avatar + author name + relative timestamp
 - Row 3+: Full markdown body
 - Resolved threads: entire card rendered at 45% opacity, with a small "Resolved" badge next to the file:line badge. Sorted to the bottom of the list.
 
 **Empty states:**
+
 - No conversation comments: "No comments on this PR yet."
 - No review comments: "No review comments on this PR."
 - Fetch error: "Failed to load comments." with a "Retry" button.

@@ -12,13 +12,13 @@ navigation items are visually clustered under section headers.
 
 Fixed structure, defined in code. Order is top-to-bottom.
 
-| Group key  | Group label | Tabs (in order)                              |
-| ---------- | ----------- | -------------------------------------------- |
-| `overview` | Overview    | Summary, Focus, Board, Notes                 |
-| `jira`     | JIRA        | JIRA Tasks, Mentions                         |
-| `github`   | GitHub      | Pull Requests, Reviews, Org PRs*             |
-| `tools`    | Tools       | Pomodoro                                     |
-| `ai`       | AI          | Claude*                                      |
+| Group key  | Group label | Tabs (in order)                   |
+| ---------- | ----------- | --------------------------------- |
+| `overview` | Overview    | Summary, Focus, Board, Notes      |
+| `jira`     | JIRA        | JIRA Tasks, Mentions              |
+| `github`   | GitHub      | Pull Requests, Reviews, Org PRs\* |
+| `tools`    | Tools       | Pomodoro                          |
+| `ai`       | AI          | Claude\*                          |
 
 \* **Org PRs** renders only when `githubOrg` is set. **Claude** renders only when
 `claudeEnabled` is true. These are runtime-conditional and decided in `App.tsx`.
@@ -29,10 +29,12 @@ remain toggleable via Settings → Appearance (existing `hiddenTabs` mechanism).
 ## Visual Treatment
 
 **Expanded sidebar (200px):**
+
 - Each group renders a small, muted, uppercase label above its tabs.
 - Vertical spacing separates groups.
 
 **Collapsed sidebar (48px, icon-only):**
+
 - Group labels are hidden.
 - A thin divider line renders between groups to preserve visual grouping.
 
@@ -43,7 +45,7 @@ remain toggleable via Settings → Appearance (existing `hiddenTabs` mechanism).
 - Add a `NavGroup` interface: `{ key: string; label: string; tabs: NavTab[] }`.
 - Export `NAV_GROUPS: NavGroup[]` describing the structure above, including the
   conditional tabs (`org-prs`, `claude`) as ordinary entries. The config holds
-  *structure*; runtime visibility stays in `App.tsx`.
+  _structure_; runtime visibility stays in `App.tsx`.
 - Derive `NAV_TABS` by flattening `NAV_GROUPS` (preserves the existing flat export).
 - Keep `TOGGLEABLE_TABS = NAV_TABS.filter(t => t.key !== "summary")` unchanged so
   `MenuItemsToggle` and `hiddenTabs` logic continue to work without modification.

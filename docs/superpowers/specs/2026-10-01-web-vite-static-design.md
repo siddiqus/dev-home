@@ -66,6 +66,7 @@ Dockerfile                 multi-stage: vite build → node proxy/node.ts runtim
 ## The Jira proxy
 
 Request from the browser:
+
 ```
 POST /jira-proxy/rest/api/3/search/jql
 x-jira-base-url: https://optimizely.atlassian.net
@@ -90,11 +91,13 @@ Content-Type: application/json
    - `GET /rest/agile/1.0/board/{id}/sprint/{id}/issue`, where each `id` matches `^\d+$`
 
    Anything else gets `403 {"error":"Path not allowed"}`. The query string is forwarded unchanged.
+
 6. **Forward:** only `Authorization`, `Accept` and `Content-Type` are forwarded. A POST body over 64 KB gets `413 {"error":"Body too large"}`. The upstream request is made with `redirect: "manual"` and a 25 s timeout (`AbortSignal.timeout`).
 7. **Respond:** the upstream status and body are streamed back with the upstream `Content-Type` plus CORS headers (when an Origin was sent and allowed). All other upstream headers are dropped. A network error or timeout gets `502 {"error":"Upstream request failed"}`.
 8. **Never** log headers or bodies, and never cache.
 
 CORS response headers:
+
 - `Access-Control-Allow-Origin: <origin>`
 - `Vary: Origin`
 - `Access-Control-Allow-Headers: authorization, content-type, accept, x-jira-base-url`

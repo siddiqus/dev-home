@@ -21,12 +21,12 @@ Rendered in this order:
 
 Each section has a color-coded icon for fast scanning:
 
-| Section        | Icon (Tabler)              | Color token                  |
-| -------------- | -------------------------- | ---------------------------- |
-| Ready to merge | `IconCircleCheck`          | `--color-status-success`     |
-| Needs action   | `IconAlertTriangle`        | `--color-status-danger`      |
-| Pending review | `IconClock`                | `--color-text-secondary`     |
-| Drafts         | `IconGitPullRequestDraft`  | `--color-text-muted`         |
+| Section        | Icon (Tabler)             | Color token              |
+| -------------- | ------------------------- | ------------------------ |
+| Ready to merge | `IconCircleCheck`         | `--color-status-success` |
+| Needs action   | `IconAlertTriangle`       | `--color-status-danger`  |
+| Pending review | `IconClock`               | `--color-text-secondary` |
+| Drafts         | `IconGitPullRequestDraft` | `--color-text-muted`     |
 
 ## Categorization logic
 
@@ -53,17 +53,17 @@ Helper predicates:
 
 ### Consequences (worked examples)
 
-| PR state                                   | Section        |
-| ------------------------------------------ | -------------- |
-| Draft, any checks/reviews                  | Drafts         |
-| Approved, CI red                           | Needs action   |
-| Approved, CI green/pending                 | Ready to merge |
-| In merge queue                             | Ready to merge |
-| Changes requested (even with an approval*) | Needs action   |
-| Comment-only review, CI green              | Needs action   |
-| No reviews, CI red                         | Needs action   |
-| No reviews, CI green                       | Pending review |
-| No reviews, CI pending / no checks         | Pending review |
+| PR state                                    | Section        |
+| ------------------------------------------- | -------------- |
+| Draft, any checks/reviews                   | Drafts         |
+| Approved, CI red                            | Needs action   |
+| Approved, CI green/pending                  | Ready to merge |
+| In merge queue                              | Ready to merge |
+| Changes requested (even with an approval\*) | Needs action   |
+| Comment-only review, CI green               | Needs action   |
+| No reviews, CI red                          | Needs action   |
+| No reviews, CI green                        | Pending review |
+| No reviews, CI pending / no checks          | Pending review |
 
 \* The backend rolls up `review_status` as `CHANGES_REQUESTED > APPROVED > REVIEWED`
 (`server/src/routes/github.ts` `deriveReviewStatus`), so a PR with both a change request
@@ -74,7 +74,7 @@ and an approval already reports `CHANGES_REQUESTED` → Needs action. Consistent
 - **Empty sections are hidden.** A section renders only if it has at least one PR.
 - **Zero open PRs total** → the existing single empty state shows (unchanged).
 - **Loading** → the existing spinner shows while the first load is in flight (unchanged).
-- **Filters first.** Search and repo filters are applied *before* categorization, so
+- **Filters first.** Search and repo filters are applied _before_ categorization, so
   section membership and counts always reflect the current filter. The sub-tab count
   (`Open PRs (N)`) is unchanged (total of the filtered list).
 - **Collapse state persists** per section in `localStorage`

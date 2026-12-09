@@ -74,11 +74,12 @@ No changes to `server/`, `src/services/jiraFilters.ts`, or `src/types.ts`.
 - A **"Load more"** button renders whenever `nextToken` is truthy (in the
   existing pagination area below the table). A `loadingMore` state disables it and
   shows a small spinner while fetching.
-- Results header count becomes ``${results.length}${nextToken ? "+" : ""} issues``
+- Results header count becomes `${results.length}${nextToken ? "+" : ""} issues`
   — e.g. "50+ issues" → "100+ issues" → "137 issues" once fully loaded. (Jira
   gives no grand total, so a "+" while more pages exist is the honest display.)
 
 State changes in the component:
+
 - Remove: `total`, `page`, `PAGE_SIZE`, `totalPages`.
 - Add: `loadingMore: boolean`, `exporting: boolean`, `exportTruncated: boolean`.
 - Keep: `results`, `nextToken`, `searching`, `searchError`, `hasSearched`,
@@ -170,9 +171,9 @@ Export:     [Export] -> handleExport()
 
 ## Files touched (summary)
 
-| File | Change |
-|------|--------|
+| File                                 | Change                                                              |
+| ------------------------------------ | ------------------------------------------------------------------- |
 | `src/components/JiraIssueSearch.tsx` | Load-more paging; Export button + handler; drop `total`/`page` math |
-| `src/utils/tsvExport.ts` | New: `issuesToTsv`, `downloadTextFile` |
-| `src/utils/tsvExport.test.ts` | New: unit tests for `issuesToTsv` |
-| `src/components/JiraIssueSearch.css` | Header/button row styling |
+| `src/utils/tsvExport.ts`             | New: `issuesToTsv`, `downloadTextFile`                              |
+| `src/utils/tsvExport.test.ts`        | New: unit tests for `issuesToTsv`                                   |
+| `src/components/JiraIssueSearch.css` | Header/button row styling                                           |

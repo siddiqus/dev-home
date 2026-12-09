@@ -13,14 +13,14 @@ leaner data.
 
 A cold Workday load (Focus mode). N = distinct `repo@base-branch` across my PRs and review PRs.
 
-| Source | Calls |
-|---|---|
-| My PRs (`getPrs`) | 1 GraphQL + required checks (2 REST × N) |
-| Reviews (`getReviews`) | 3 GraphQL + required checks for their repos |
+| Source                                | Calls                                                                                                                                                                                         |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| My PRs (`getPrs`)                     | 1 GraphQL + required checks (2 REST × N)                                                                                                                                                      |
+| Reviews (`getReviews`)                | 3 GraphQL + required checks for their repos                                                                                                                                                   |
 | GitHub mentions (`getGithubMentions`) | 1 GraphQL (comments on my PRs) + 1–2 REST notification pages + **≤50 REST subject-state GETs + ≤50 REST latest-comment GETs** (the caches are in memory only, so every page load starts cold) |
-| Workday stable group | Jira sprint tickets + Jira off-sprint tickets + 1 GraphQL merged (60 d, ≤100) |
-| Workday since group | Jira done-since + 1 GraphQL merged (lookback, ≤20) + 1 GraphQL reviewed-since |
-| Jira assigned + mentions | 1 + 1 (+ `/user/search` once per page load) |
+| Workday stable group                  | Jira sprint tickets + Jira off-sprint tickets + 1 GraphQL merged (60 d, ≤100)                                                                                                                 |
+| Workday since group                   | Jira done-since + 1 GraphQL merged (lookback, ≤20) + 1 GraphQL reviewed-since                                                                                                                 |
+| Jira assigned + mentions              | 1 + 1 (+ `/user/search` once per page load)                                                                                                                                                   |
 
 Each 10-minute poll repeats my PRs, reviews, mentions and Jira. The required-checks cache lives
 10 minutes (the same as the poll), so every poll repeats the 2N REST calls, and open mention
@@ -81,7 +81,7 @@ The assigned-issues source (`getIssues`), Workday's sprint tickets and Workday's
 are three "assigned to me, unresolved" queries. They become one:
 
 - JQL: `assignee = currentUser() AND resolution = Unresolved AND statusCategory != Done AND
-  (updated >= -90d OR sprint in openSprints()) ORDER BY updated DESC`.
+(updated >= -90d OR sprint in openSprints()) ORDER BY updated DESC`.
 - Fields: `BASE_ISSUE_FIELDS` plus sprint, story points and flagged, for this query only. By-key
   lookups and JQL search keep the base fields.
 - `mapIssue` adds `openSprint?: string | null` (the active sprint's name, else the first non-closed
@@ -94,6 +94,7 @@ are three "assigned to me, unresolved" queries. They become one:
 
   Both read as loading until the `jiraIssues` source has loaded this session. That way a cached
   list from before this change, which lacks the fields, never yields a wrong split.
+
 - `fetchWorkdayStable` drops both Jira calls. Sprint data now also refreshes with the regular poll.
 
 Accepted behaviour differences:
@@ -165,11 +166,11 @@ REST URL. With 5a, that's a one-time cost per thread update.
 
 ## Expected effect
 
-| | Before | After |
-|---|---|---|
-| Cold Workday load (Focus or List), cache saved < 30 min ago | 8 GraphQL, 2N + 1–2 + up to 100 REST, 6–7 Jira | 6 GraphQL, 1 REST (304) + changed threads, 2–3 Jira |
-| Cold Workday load, cache older than 30 min | same as above | + 1 GraphQL (open-state batch) |
-| Each 10-minute poll | 5 GraphQL, 2N + 1 REST + ≤50 REST every 30 min + changed threads, Jira | 5 GraphQL (+1 every 30 min), 1 REST + changed threads, Jira |
+|                                                             | Before                                                                 | After                                                       |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Cold Workday load (Focus or List), cache saved < 30 min ago | 8 GraphQL, 2N + 1–2 + up to 100 REST, 6–7 Jira                         | 6 GraphQL, 1 REST (304) + changed threads, 2–3 Jira         |
+| Cold Workday load, cache older than 30 min                  | same as above                                                          | + 1 GraphQL (open-state batch)                              |
+| Each 10-minute poll                                         | 5 GraphQL, 2N + 1 REST + ≤50 REST every 30 min + changed threads, Jira | 5 GraphQL (+1 every 30 min), 1 REST + changed threads, Jira |
 
 ## Testing
 

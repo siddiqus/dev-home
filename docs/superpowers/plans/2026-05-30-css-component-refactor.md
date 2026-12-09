@@ -28,33 +28,33 @@ If a step says "Verify," it means run those three things.
 
 When migrating a hardcoded color, look it up in this table. If it's not here, add it to `tokens.css` first (Phase A only), using a `--color-*` name that describes its **purpose** (not value).
 
-| Dark value                       | Light value                       | Token                           |
-| -------------------------------- | --------------------------------- | ------------------------------- |
-| `#0d1117`                        | `#ffffff`                         | `--color-bg-app`                |
-| `#161b22`                        | `#ffffff`                         | `--color-bg-panel`              |
-| `#161b22` (sidebar/table-stripe) | `#f6f8fa`                         | `--color-bg-elevated`           |
-| `#1c2128`                        | `#f6f8fa` (or `#eaeef2` for tabs) | `--color-bg-hover`              |
-| `#0d1117` (input)                | `#ffffff`                         | `--color-bg-input`              |
-| `#21262d`                        | `#eaeef2`                         | `--color-border-subtle`         |
-| `#30363d`                        | `#d1d9e0`                         | `--color-border`                |
-| `#484f58`                        | `#8b949e` (light disabled)        | `--color-border-strong`         |
-| `#c9d1d9`                        | `#1f2328`                         | `--color-text-primary`          |
-| `#8b949e`                        | `#656d76`                         | `--color-text-secondary`        |
-| `#484f58`                        | `#8b949e`                         | `--color-text-muted`            |
-| `#58a6ff`                        | `#0969da`                         | `--color-accent`                |
-| `#1f6feb`                        | `#0550ae`                         | `--color-accent-hover`          |
-| `#3fb950`                        | `#1a7f37`                         | `--color-status-success`        |
-| `#d29922`                        | `#9a6700`                         | `--color-status-warning`        |
-| `#f85149`                        | `#cf222e`                         | `--color-status-danger`         |
-| `#a371f7`                        | `#8250df`                         | `--color-status-purple`         |
-| `rgba(56,139,253,0.15)`          | `rgba(9,105,218,0.1)`             | `--color-status-info-bg`        |
-| `rgba(63,185,80,0.15)`           | `rgba(26,127,55,0.1)`             | `--color-status-success-bg`    |
-| `rgba(210,153,34,0.15)`          | `rgba(154,103,0,0.1)`             | `--color-status-warning-bg`    |
-| `rgba(248,81,73,0.15)`           | `rgba(207,34,46,0.1)`             | `--color-status-danger-bg`     |
-| `rgba(163,113,247,0.15)`         | `rgba(130,80,223,0.1)`            | `--color-status-purple-bg`     |
-| `rgba(139,148,158,0.15)`         | (same)                            | `--color-status-neutral-bg`    |
-| `rgba(88,166,255,0.4)`           | `rgba(9,105,218,0.4)`             | `--color-focus-ring`            |
-| `rgba(88,166,255,0.08)`          | `rgba(9,105,218,0.08)`            | `--color-accent-bg-subtle`      |
+| Dark value                       | Light value                       | Token                       |
+| -------------------------------- | --------------------------------- | --------------------------- |
+| `#0d1117`                        | `#ffffff`                         | `--color-bg-app`            |
+| `#161b22`                        | `#ffffff`                         | `--color-bg-panel`          |
+| `#161b22` (sidebar/table-stripe) | `#f6f8fa`                         | `--color-bg-elevated`       |
+| `#1c2128`                        | `#f6f8fa` (or `#eaeef2` for tabs) | `--color-bg-hover`          |
+| `#0d1117` (input)                | `#ffffff`                         | `--color-bg-input`          |
+| `#21262d`                        | `#eaeef2`                         | `--color-border-subtle`     |
+| `#30363d`                        | `#d1d9e0`                         | `--color-border`            |
+| `#484f58`                        | `#8b949e` (light disabled)        | `--color-border-strong`     |
+| `#c9d1d9`                        | `#1f2328`                         | `--color-text-primary`      |
+| `#8b949e`                        | `#656d76`                         | `--color-text-secondary`    |
+| `#484f58`                        | `#8b949e`                         | `--color-text-muted`        |
+| `#58a6ff`                        | `#0969da`                         | `--color-accent`            |
+| `#1f6feb`                        | `#0550ae`                         | `--color-accent-hover`      |
+| `#3fb950`                        | `#1a7f37`                         | `--color-status-success`    |
+| `#d29922`                        | `#9a6700`                         | `--color-status-warning`    |
+| `#f85149`                        | `#cf222e`                         | `--color-status-danger`     |
+| `#a371f7`                        | `#8250df`                         | `--color-status-purple`     |
+| `rgba(56,139,253,0.15)`          | `rgba(9,105,218,0.1)`             | `--color-status-info-bg`    |
+| `rgba(63,185,80,0.15)`           | `rgba(26,127,55,0.1)`             | `--color-status-success-bg` |
+| `rgba(210,153,34,0.15)`          | `rgba(154,103,0,0.1)`             | `--color-status-warning-bg` |
+| `rgba(248,81,73,0.15)`           | `rgba(207,34,46,0.1)`             | `--color-status-danger-bg`  |
+| `rgba(163,113,247,0.15)`         | `rgba(130,80,223,0.1)`            | `--color-status-purple-bg`  |
+| `rgba(139,148,158,0.15)`         | (same)                            | `--color-status-neutral-bg` |
+| `rgba(88,166,255,0.4)`           | `rgba(9,105,218,0.4)`             | `--color-focus-ring`        |
+| `rgba(88,166,255,0.08)`          | `rgba(9,105,218,0.08)`            | `--color-accent-bg-subtle`  |
 
 Spacing tokens (use everywhere a literal px/rem appears for padding/margin/gap):
 `--space-1: 4px`, `--space-2: 8px`, `--space-3: 12px`, `--space-4: 16px`, `--space-5: 20px`, `--space-6: 24px`, `--space-8: 32px`.
@@ -68,6 +68,7 @@ Radius: `--radius-sm: 4px`, `--radius-md: 6px`, `--radius-lg: 8px`, `--radius-pi
 ## Task A1: Create `src/styles/` skeleton and `tokens.css`
 
 **Files:**
+
 - Create: `src/styles/tokens.css`
 - Create: `src/styles/reset.css`
 - Create: `src/styles/bootstrap-overrides.css`
@@ -338,6 +339,7 @@ a,
 - [ ] **Step 3: Create `src/styles/bootstrap-overrides.css`**
 
 Move all Bootstrap class overrides here. Source line ranges in current `index.css`:
+
 - Bootstrap CSS Variable Overrides: lines 76–87
 - Links: lines 88–99
 - Cards: lines 100–116
@@ -435,10 +437,12 @@ git commit -m "feat(styles): add design token system and style file structure"
 ## Task A2: Migrate `src/index.css` to consume tokens and re-export from `src/styles/`
 
 **Files:**
+
 - Modify: `src/index.css` (drastically slim it)
 - Modify: `src/main.tsx` (no change to import path, but verify)
 
 This task removes everything from `src/index.css` that has been moved into `src/styles/*` in Task A1. What's left in `src/index.css` after this task is **only** the sections that Phase B will own:
+
 - Sidebar (current lines 124–237)
 - Branch tag (471–486)
 - Status indicator dot (487–505)
@@ -467,6 +471,7 @@ The new first line of `src/index.css`:
 - [ ] **Step 2: Delete all content from current `src/index.css` that now lives in `src/styles/`**
 
 Specifically, delete these line ranges from current `src/index.css`:
+
 - Lines 1–116 (reset, top-bar, bootstrap vars, links, cards) → now in `reset.css` + `bootstrap-overrides.css`
 - Lines 117–123 (`.app-body`) → in `reset.css`
 - Lines 238–261 (`.main-content`, `.tab-content-area`, `fadeIn`) → in `reset.css`
@@ -481,6 +486,7 @@ Specifically, delete these line ranges from current `src/index.css`:
 Use the color → token reference table at the top of this plan. Examples:
 
 `.badge-status-blue` becomes:
+
 ```css
 .badge-status-blue {
   background-color: var(--color-status-info-bg);
@@ -489,6 +495,7 @@ Use the color → token reference table at the top of this plan. Examples:
 ```
 
 `.status-dot.online`:
+
 ```css
 .status-dot.online {
   background-color: var(--color-status-success);
@@ -497,6 +504,7 @@ Use the color → token reference table at the top of this plan. Examples:
 ```
 
 `.sidebar-tab.active`:
+
 ```css
 .sidebar-tab.active {
   color: var(--color-accent);
@@ -538,13 +546,14 @@ All Phase B tasks share these rules:
 - **Class names** in your new co-located CSS files must be prefixed with the component name (e.g. `.card-comment-author`, not `.author`) to prevent collisions.
 - **No `[data-theme="light"]` selectors** in any new CSS file. If you find yourself wanting one, you actually want a new token instead.
 - **Delete from `src/index.css` exactly the line ranges you own.** Do not touch other ranges. After your task, `src/index.css` is smaller by exactly your ranges and no other diff in that file.
-- **Verify** = `yarn lint && yarn build` + manual visual diff of *your* view in both themes.
+- **Verify** = `yarn lint && yarn build` + manual visual diff of _your_ view in both themes.
 
 ## Task B1: Extract reusable primitives
 
 **Owns these `src/index.css` line ranges (current numbering):** 313–343 (badge variants), 471–486 (branch tag), 487–541 (status dots + type indicators), 556–571 (empty state), 572–586 (avatar), 652–667 (comment card), 679–701 (see more), 702–714 (section header).
 
 **Files:**
+
 - Create: `src/components/primitives/Card.tsx`, `Card.css`
 - Create: `src/components/primitives/Badge.tsx`, `Badge.css`
 - Create: `src/components/primitives/StatusDot.tsx`, `StatusDot.css`
@@ -594,19 +603,43 @@ export const Badge: React.FC<BadgeProps> = ({ variant = "neutral", className = "
   color: #ffffff;
 }
 
-.badge-status--info     { background-color: var(--color-status-info-bg); }
-.badge-status--success  { background-color: var(--color-status-success-bg); }
-.badge-status--warning  { background-color: var(--color-status-warning-bg); }
-.badge-status--danger   { background-color: var(--color-status-danger-bg); }
-.badge-status--purple   { background-color: var(--color-status-purple-bg); }
-.badge-status--neutral  { background-color: var(--color-status-neutral-bg); }
+.badge-status--info {
+  background-color: var(--color-status-info-bg);
+}
+.badge-status--success {
+  background-color: var(--color-status-success-bg);
+}
+.badge-status--warning {
+  background-color: var(--color-status-warning-bg);
+}
+.badge-status--danger {
+  background-color: var(--color-status-danger-bg);
+}
+.badge-status--purple {
+  background-color: var(--color-status-purple-bg);
+}
+.badge-status--neutral {
+  background-color: var(--color-status-neutral-bg);
+}
 
-[data-theme="light"] .badge-status--info     { color: var(--color-accent); }
-[data-theme="light"] .badge-status--success  { color: var(--color-status-success); }
-[data-theme="light"] .badge-status--warning  { color: var(--color-status-warning); }
-[data-theme="light"] .badge-status--danger   { color: var(--color-status-danger); }
-[data-theme="light"] .badge-status--purple   { color: var(--color-status-purple); }
-[data-theme="light"] .badge-status--neutral  { color: var(--color-text-secondary); }
+[data-theme="light"] .badge-status--info {
+  color: var(--color-accent);
+}
+[data-theme="light"] .badge-status--success {
+  color: var(--color-status-success);
+}
+[data-theme="light"] .badge-status--warning {
+  color: var(--color-status-warning);
+}
+[data-theme="light"] .badge-status--danger {
+  color: var(--color-status-danger);
+}
+[data-theme="light"] .badge-status--purple {
+  color: var(--color-status-purple);
+}
+[data-theme="light"] .badge-status--neutral {
+  color: var(--color-text-secondary);
+}
 ```
 
 (Light-mode override here is the **one allowed exception** to the no-`[data-theme="light"]` rule in component CSS: text color flips from white to a status-colored value in light mode. This matches the current behavior at `index.css:824–851`. If a cleaner solution exists with tokens, prefer it.)
@@ -625,7 +658,15 @@ grep -rn "badge-status-" src/
 import React from "react";
 import "./StatusDot.css";
 
-export type StatusDotVariant = "online" | "offline" | "info" | "success" | "warning" | "danger" | "purple" | "neutral";
+export type StatusDotVariant =
+  | "online"
+  | "offline"
+  | "info"
+  | "success"
+  | "warning"
+  | "danger"
+  | "purple"
+  | "neutral";
 
 interface StatusDotProps {
   variant: StatusDotVariant;
@@ -669,10 +710,18 @@ export const StatusDot: React.FC<StatusDotProps> = ({ variant, label }) => (
   box-shadow: 0 0 6px var(--color-status-danger-bg);
 }
 
-.status-dot--warning { background-color: var(--color-status-warning); }
-.status-dot--info    { background-color: var(--color-accent); }
-.status-dot--purple  { background-color: var(--color-status-purple); }
-.status-dot--neutral { background-color: var(--color-text-secondary); }
+.status-dot--warning {
+  background-color: var(--color-status-warning);
+}
+.status-dot--info {
+  background-color: var(--color-accent);
+}
+.status-dot--purple {
+  background-color: var(--color-status-purple);
+}
+.status-dot--neutral {
+  background-color: var(--color-text-secondary);
+}
 
 .status-dot-label {
   color: var(--color-text-secondary);
@@ -695,11 +744,26 @@ Add to `StatusDot.css` the type-indicator block (because it's the same family of
   flex-shrink: 0;
 }
 
-.type-indicator--jira-issue     { background-color: var(--color-status-info-bg);    color: var(--color-accent); }
-.type-indicator--jira-comment   { background-color: var(--color-status-purple-bg);  color: var(--color-status-purple); }
-.type-indicator--github-mention { background-color: var(--color-status-neutral-bg); color: var(--color-text-secondary); }
-.type-indicator--github-pr      { background-color: var(--color-status-success-bg); color: var(--color-status-success); }
-.type-indicator--github-review  { background-color: var(--color-status-warning-bg); color: var(--color-status-warning); }
+.type-indicator--jira-issue {
+  background-color: var(--color-status-info-bg);
+  color: var(--color-accent);
+}
+.type-indicator--jira-comment {
+  background-color: var(--color-status-purple-bg);
+  color: var(--color-status-purple);
+}
+.type-indicator--github-mention {
+  background-color: var(--color-status-neutral-bg);
+  color: var(--color-text-secondary);
+}
+.type-indicator--github-pr {
+  background-color: var(--color-status-success-bg);
+  color: var(--color-status-success);
+}
+.type-indicator--github-review {
+  background-color: var(--color-status-warning-bg);
+  color: var(--color-status-warning);
+}
 ```
 
 Existing usages with `.type-indicator.jira-issue` etc. switch to BEM-style `.type-indicator.type-indicator--jira-issue`. Search:
@@ -736,8 +800,14 @@ export const Avatar: React.FC<AvatarProps> = ({ src, alt, size = "sm", className
   object-fit: cover;
 }
 
-.avatar--sm { width: 24px; height: 24px; }
-.avatar--md { width: 32px; height: 32px; }
+.avatar--sm {
+  width: 24px;
+  height: 24px;
+}
+.avatar--md {
+  width: 32px;
+  height: 32px;
+}
 ```
 
 Replace `<img className="avatar-sm">` with `<Avatar size="sm" ... />`. Search: `grep -rn "avatar-sm\|avatar-md" src/`.
@@ -756,7 +826,9 @@ interface BranchTagProps {
 }
 
 export const BranchTag: React.FC<BranchTagProps> = ({ name, title }) => (
-  <span className="branch-tag" title={title ?? name}>{name}</span>
+  <span className="branch-tag" title={title ?? name}>
+    {name}
+  </span>
 );
 ```
 
@@ -817,8 +889,12 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({ children, action }
   gap: var(--space-2);
 }
 
-.section-header-title { flex: 1; }
-.section-header-action { display: inline-flex; }
+.section-header-title {
+  flex: 1;
+}
+.section-header-action {
+  display: inline-flex;
+}
 ```
 
 Replace existing `<div className="section-header">` usages. Search: `grep -rn "section-header" src/`.
@@ -860,7 +936,9 @@ export const SeeMoreButton: React.FC<SeeMoreButtonProps> = ({ onClick, children 
   cursor: pointer;
   padding: 2px var(--space-2);
   border-radius: var(--radius-sm);
-  transition: color 150ms ease, background-color 150ms ease;
+  transition:
+    color 150ms ease,
+    background-color 150ms ease;
 }
 
 .see-more-btn:hover {
@@ -936,7 +1014,9 @@ export const Card: React.FC<CardProps> = ({ variant = "default", className = "",
 ```css
 .card--interactive {
   cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
 }
 
 .card--interactive:hover {
@@ -975,6 +1055,7 @@ Add `import "./EmptyState.css";` to the top of `EmptyState.tsx`.
 - [ ] **Step 10: Delete owned ranges from `src/index.css`**
 
 After all replacements are done, delete the following CSS blocks (in whatever line numbers they sit at now — search by selector, not by line):
+
 - `.badge-status-*` rules (was 313–343 in original)
 - `.branch-tag { ... }` (was 471–486)
 - `.status-dot*` rules (was 487–505)
@@ -1010,6 +1091,7 @@ git commit -m "refactor(components): extract Badge/StatusDot/Avatar/BranchTag/Se
 **Owns `src/index.css` line ranges:** 594–644 (ticket group header), 668–678 (summary item rows).
 
 **Files:**
+
 - Create: `src/views/summary/SummaryView.tsx` (moved from `src/components/SummaryView.tsx`)
 - Create: `src/views/summary/SummaryItem.tsx`
 - Create: `src/views/summary/TicketGroupHeader.tsx`
@@ -1112,13 +1194,16 @@ interface TicketGroupHeaderProps {
 }
 
 export const TicketGroupHeader: React.FC<TicketGroupHeaderProps> = ({
-  groupKey, count, title, collapsed, onToggle, colSpan,
+  groupKey,
+  count,
+  title,
+  collapsed,
+  onToggle,
+  colSpan,
 }) => (
   <tr className="ticket-group-header" onClick={onToggle}>
     <td colSpan={colSpan}>
-      <span className="ticket-group-chevron">
-        {collapsed ? "▶" : "▼"}
-      </span>
+      <span className="ticket-group-chevron">{collapsed ? "▶" : "▼"}</span>
       <span className="ticket-group-label">{groupKey}</span>
       <span className="ticket-group-count">({count})</span>
       {title && <span className="ticket-group-title">{title}</span>}
@@ -1140,6 +1225,7 @@ git mv src/components/SummaryView.tsx src/views/summary/SummaryView.tsx
 ```
 
 Update `SummaryView.tsx` to:
+
 - Import `./summary.css` at the top.
 - Use the new `TicketGroupHeader` and `SummaryItem` components.
 - Delete the inlined JSX that was moved.
@@ -1178,6 +1264,7 @@ git commit -m "refactor(views): extract views/summary/ with SummaryItem and Tick
 **Owns `src/index.css` line ranges:** 1715–2001 (Kanban Board section, including search and light-mode kanban sub-block).
 
 **Files:**
+
 - Create: `src/views/kanban/KanbanBoard.tsx` (moved from `src/components/KanbanBoard.tsx`)
 - Create: `src/views/kanban/KanbanColumn.tsx`
 - Create: `src/views/kanban/KanbanCard.tsx`
@@ -1196,6 +1283,7 @@ Look for: the board container, a single column, a single card, and the search/fi
 - [ ] **Step 2: Create `src/views/kanban/kanban.css`**
 
 Copy the entire Kanban Board section from current `src/index.css` (lines 1715–2001) into this file. Then:
+
 - Replace every hardcoded color with the appropriate token (use the table at the top of this plan).
 - Delete the "Light mode kanban" sub-block (was lines 1868–1934) entirely — its values are now provided by `[data-theme="light"]` token overrides.
 - Verify there are no `[data-theme="light"]` selectors remaining in `kanban.css`.
@@ -1273,6 +1361,7 @@ git commit -m "refactor(views): extract views/kanban/ with Column/Card/Search su
 **Owns `src/index.css` line ranges:** none directly — all OrgPRs styling currently lives inside generic blocks (badges, tables, cards) already handled elsewhere. This task is purely a TSX restructure.
 
 **Files:**
+
 - Create: `src/views/orgPRs/OrgPRsView.tsx` (moved from `src/components/OrgPRsView.tsx`)
 - Create: `src/views/orgPRs/` subcomponents identified during reading
 - Create: `src/views/orgPRs/orgPRs.css` (if any orgPRs-specific styles exist after reading the file)
@@ -1335,6 +1424,7 @@ git commit -m "refactor(views): extract views/orgPRs/ with focused subcomponents
 **Clarification on shared ranges:** Read lines 1095–1332 carefully — selectors like `.note-content`, `.note-meta`, `.note-3-line-clamp`, `.markdown-body` etc. belong to notes (Task B5); selectors like `.description-modal`, `.modal-content`, `.modal-header`, `.modal-body` belong to the modal infrastructure (Task B7). When in doubt: if removing the selector breaks the note editor or note preview, it's yours.
 
 **Files:**
+
 - Create: `src/views/notes/PersonalNotes.tsx` (moved from `src/components/PersonalNotes.tsx`)
 - Create: `src/views/notes/NoteEditorModal.tsx` (moved from `src/components/NoteEditorModal.tsx`)
 - Create: `src/views/notes/` subcomponents identified during reading
@@ -1359,6 +1449,7 @@ Copy the entire Tiptap Editor section (current lines 1333–1557, ~225 lines) in
 Copy the notes-related selectors from lines 1095–1332 into this file. Skip selectors that belong to the modal infrastructure (those go to Task B7's file later, but for now leave them in `src/index.css` — Task B7 will pick them up). Replace hardcoded colors with tokens.
 
 Specifically include in `notes.css`:
+
 - `.note-content`, `.note-meta`, `.note-author`, `.note-3-line-clamp`
 - `.markdown-body` and its descendants (current lines 1137–1247)
 - `.note-list`, `.note-card` (if present)
@@ -1412,6 +1503,7 @@ git commit -m "refactor(views): extract views/notes/ with isolated Tiptap CSS"
 **Owns `src/index.css` line ranges:** 1558–1714 (Form Controls section, including the theme picker block and its light-mode override sub-block).
 
 **Files:**
+
 - Create: `src/views/settings/SettingsView.tsx` (moved from `src/components/SettingsView.tsx`)
 - Create: `src/views/settings/` subcomponents identified during reading
 - Create: `src/views/settings/settings.css`
@@ -1476,6 +1568,7 @@ git commit -m "refactor(views): extract views/settings/ with co-located form con
 **Owns `src/index.css` line ranges:** 1095–1332 (Description Modal section — only the modal infrastructure selectors, not the notes selectors handled by B5), 2002–2032 (Find-in-page).
 
 **Files:**
+
 - Create: `src/components/FindInPage.css`
 - Create: `src/components/DescriptionModal.css`
 - Modify: `src/components/FindInPage.tsx`, `src/components/DescriptionModal.tsx` (add CSS imports)
@@ -1487,6 +1580,7 @@ git commit -m "refactor(views): extract views/settings/ with co-located form con
 - [ ] **Step 1: Create `src/components/DescriptionModal.css`**
 
 Copy modal-infrastructure selectors from current `index.css:1095–1332` (the ones NOT moved to `notes.css` by Task B5). Specifically:
+
 - `.description-modal` and its descendants
 - `.modal-content`, `.modal-header`, `.modal-body`, `.modal-footer` if these are overridden
 - The "Light mode overrides for modal" section (was lines 1248–1322 — delete after migration, since tokens now drive these)
@@ -1547,6 +1641,7 @@ git commit -m "refactor(components): co-locate CSS for FindInPage, DescriptionMo
 ## Task C1: Final cleanup and full-app verification
 
 **Files:**
+
 - Modify: `src/index.css` (final reduction)
 - Modify: `src/main.tsx` (verify import path is `./index.css`)
 
@@ -1555,6 +1650,7 @@ git commit -m "refactor(components): co-locate CSS for FindInPage, DescriptionMo
 - [ ] **Step 1: Confirm `src/index.css` final state**
 
 After all Phase B tasks merge, `src/index.css` should contain only:
+
 - The `@import "./styles/index.css";` line
 - The Sidebar block (it's app-shell-level, not view-level — keep it in `src/index.css` or move it to `src/styles/sidebar.css` and `@import` from `styles/index.css`). **Decision:** move to `src/styles/sidebar.css` for consistency.
 
@@ -1603,6 +1699,7 @@ yarn dev
 ```
 
 Manually walk through every view:
+
 - Summary
 - Kanban
 - Org PRs

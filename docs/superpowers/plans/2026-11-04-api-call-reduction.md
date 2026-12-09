@@ -5,6 +5,7 @@
 **Goal:** Cut the GitHub and Jira calls Dev Home makes. Workday loads and polls fetch only what they show, and nothing is fetched twice.
 
 **Architecture:** Five independent cuts, built smallest first:
+
 - required-checks TTL
 - one shared merged-PR list
 - Standup-only data on demand
@@ -21,29 +22,29 @@ Each cut ships with call-count tests on the existing `httpMock` fetch adapter.
 
 - Run tests with `NODE_ENV=test` in front. The shell exports `NODE_ENV=production`, and vitest mass-fails on `act()` without it. Example: `NODE_ENV=test yarn vitest run src/api/github/index.test.ts`.
 - No Playwright or browser automation. The app needs real tokens. Verify with tests; the user checks the UI by eye.
-- Comments explain *why*, in the repo's existing voice. Match the surrounding code style (2-space indent, double quotes, trailing commas).
+- Comments explain _why_, in the repo's existing voice. Match the surrounding code style (2-space indent, double quotes, trailing commas).
 - Work on branch `feat/api-call-reduction`, never on `master`.
 - End every commit message with: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`
 - Before the last commit: `NODE_ENV=test yarn test`, `yarn lint` and `yarn typecheck` all pass.
 
 ## File Map
 
-| File | Change |
-|---|---|
-| `src/api/github/requiredContexts.ts` | TTL 10 min → 24 h (Task 1) |
-| `src/services/github.ts` | `MY_MERGED_DAYS`, `fetchMyMergedPRs`, `mergedSince` (Task 2) |
-| `src/services/workday.ts` | stable group uses the shared merged list (Task 2); `AssignedIssues`, `sprintParts`; stable group is merged-only (Task 4) |
-| `src/hooks/useWorkdayExtras.ts` | derives `merged` (Task 2); `needsDone` gate (Task 3); derives sprint/off-sprint (Task 4) |
-| `src/views/prs/PRsView.tsx` | Recently Merged reads the shared list (Task 2) |
-| `src/views/workday/WorkdayView.tsx` | passes `needsDone` (Task 3); `assignedLoaded` prop + `assigned` (Task 4) |
-| `src/App.tsx` | passes `assignedLoaded` (Task 4) |
-| `src/types.ts` | `JiraIssue.openSprint/points/flagged` (Task 4) |
-| `src/api/jira/issues.ts` | one assigned query with sprint fields; `sprintNameOf`, `isFlagged` move here (Task 4) |
-| `src/api/jira/workday.ts`, `src/api/jira/index.ts` | drop `getSprintTickets`, `getOffSprintTickets` (Task 4) |
-| `src/api/github/notifications.ts` | saved cache (Task 5); batched open-state check (Task 6) |
-| `src/api/github/index.ts` | hydrate/save around mentions (Task 5); new `filterOpenNotifications` call (Task 6) |
-| `src/api/http/github.ts` | `githubGraphql` `allowPartial` option (Task 6) |
-| `src/api/github/queries.ts` | `buildSubjectStatesQuery` (Task 6) |
+| File                                               | Change                                                                                                                   |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `src/api/github/requiredContexts.ts`               | TTL 10 min → 24 h (Task 1)                                                                                               |
+| `src/services/github.ts`                           | `MY_MERGED_DAYS`, `fetchMyMergedPRs`, `mergedSince` (Task 2)                                                             |
+| `src/services/workday.ts`                          | stable group uses the shared merged list (Task 2); `AssignedIssues`, `sprintParts`; stable group is merged-only (Task 4) |
+| `src/hooks/useWorkdayExtras.ts`                    | derives `merged` (Task 2); `needsDone` gate (Task 3); derives sprint/off-sprint (Task 4)                                 |
+| `src/views/prs/PRsView.tsx`                        | Recently Merged reads the shared list (Task 2)                                                                           |
+| `src/views/workday/WorkdayView.tsx`                | passes `needsDone` (Task 3); `assignedLoaded` prop + `assigned` (Task 4)                                                 |
+| `src/App.tsx`                                      | passes `assignedLoaded` (Task 4)                                                                                         |
+| `src/types.ts`                                     | `JiraIssue.openSprint/points/flagged` (Task 4)                                                                           |
+| `src/api/jira/issues.ts`                           | one assigned query with sprint fields; `sprintNameOf`, `isFlagged` move here (Task 4)                                    |
+| `src/api/jira/workday.ts`, `src/api/jira/index.ts` | drop `getSprintTickets`, `getOffSprintTickets` (Task 4)                                                                  |
+| `src/api/github/notifications.ts`                  | saved cache (Task 5); batched open-state check (Task 6)                                                                  |
+| `src/api/github/index.ts`                          | hydrate/save around mentions (Task 5); new `filterOpenNotifications` call (Task 6)                                       |
+| `src/api/http/github.ts`                           | `githubGraphql` `allowPartial` option (Task 6)                                                                           |
+| `src/api/github/queries.ts`                        | `buildSubjectStatesQuery` (Task 6)                                                                                       |
 
 ---
 
@@ -60,6 +61,7 @@ git checkout -b feat/api-call-reduction
 ### Task 1: Required checks cached for a day
 
 **Files:**
+
 - Modify: `src/api/github/requiredContexts.ts:16`
 - Test: `src/api/github/index.test.ts` (describe `"required contexts cache"`, ~line 235)
 
@@ -76,25 +78,25 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 Inside `describe("required contexts cache", …)`, right after its existing `beforeEach`, add:
 
 ```ts
-  afterEach(() => vi.useRealTimers());
+afterEach(() => vi.useRealTimers());
 
-  it("serves an answer persisted 23 hours ago without a network call", async () => {
-    persisted("testuser", ["ci"], Date.now() - 23 * 60 * 60 * 1000);
-    await getPrDetail({ owner: "test-org", repo: "app", number: 7 });
-    expect(protectionCalls()).toBe(0);
-  });
+it("serves an answer persisted 23 hours ago without a network call", async () => {
+  persisted("testuser", ["ci"], Date.now() - 23 * 60 * 60 * 1000);
+  await getPrDetail({ owner: "test-org", repo: "app", number: 7 });
+  expect(protectionCalls()).toBe(0);
+});
 
-  it("asks again only once a fetched answer is a day old", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-11-04T09:00:00Z"));
-    await getPrDetail({ owner: "test-org", repo: "app", number: 7 });
-    vi.setSystemTime(new Date("2026-11-05T08:59:00Z"));
-    await getPrDetail({ owner: "test-org", repo: "app", number: 7 });
-    expect(protectionCalls()).toBe(1);
-    vi.setSystemTime(new Date("2026-11-05T09:01:00Z"));
-    await getPrDetail({ owner: "test-org", repo: "app", number: 7 });
-    expect(protectionCalls()).toBe(2);
-  });
+it("asks again only once a fetched answer is a day old", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-04T09:00:00Z"));
+  await getPrDetail({ owner: "test-org", repo: "app", number: 7 });
+  vi.setSystemTime(new Date("2026-11-05T08:59:00Z"));
+  await getPrDetail({ owner: "test-org", repo: "app", number: 7 });
+  expect(protectionCalls()).toBe(1);
+  vi.setSystemTime(new Date("2026-11-05T09:01:00Z"));
+  await getPrDetail({ owner: "test-org", repo: "app", number: 7 });
+  expect(protectionCalls()).toBe(2);
+});
 ```
 
 `persisted` is declared further down in the same describe, as a function declaration, so it's hoisted. These tests can sit anywhere inside the describe.
@@ -102,7 +104,7 @@ Inside `describe("required contexts cache", …)`, right after its existing `bef
 In the existing test `"answers from a stale persisted entry and refreshes it in the background"`, change the age from one hour to 25 hours:
 
 ```ts
-    const at = Date.now() - 25 * 60 * 60 * 1000;
+const at = Date.now() - 25 * 60 * 60 * 1000;
 ```
 
 - [ ] **Step 2: Run the tests to verify they fail**
@@ -145,6 +147,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 2: One merged-PR list
 
 **Files:**
+
 - Modify: `src/services/github.ts` (list cache ~line 30; add after `fetchRecentlyMergedPRs`, ~line 122)
 - Modify: `src/services/workday.ts`
 - Modify: `src/hooks/useWorkdayExtras.ts`
@@ -152,6 +155,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - Test: `src/services/github.test.ts`, `src/services/workday.test.ts`, `src/hooks/useWorkdayExtras.test.ts`, `src/views/prs/PRsView.test.tsx`
 
 **Interfaces:**
+
 - Produces (`src/services/github.ts`):
   - `export const MY_MERGED_DAYS = 60`
   - `export function fetchMyMergedPRs(refreshKey: number, now?: Date): Promise<GitHubPR[]>`
@@ -375,44 +379,44 @@ vi.mock("./github", async (orig) => ({
 3. Replace the three tests in `describe("workday service")` with:
 
 ```ts
-  it("isolates failures per part", async () => {
-    vi.mocked(jira.getSprintTickets).mockRejectedValue(new Error("sprint boom"));
-    vi.mocked(jira.getOffSprintTickets).mockResolvedValue({ issues: [] });
-    vi.mocked(fetchMyMergedPRs).mockResolvedValue([]);
-    const stable = await fetchWorkdayStable(0);
-    expect(stable.sprint).toEqual({ data: null, error: "sprint boom" });
-    expect(stable.offSprint).toEqual({ data: [], error: null });
-    expect(stable.ticketMerged).toEqual({ data: [], error: null });
-  });
+it("isolates failures per part", async () => {
+  vi.mocked(jira.getSprintTickets).mockRejectedValue(new Error("sprint boom"));
+  vi.mocked(jira.getOffSprintTickets).mockResolvedValue({ issues: [] });
+  vi.mocked(fetchMyMergedPRs).mockResolvedValue([]);
+  const stable = await fetchWorkdayStable(0);
+  expect(stable.sprint).toEqual({ data: null, error: "sprint boom" });
+  expect(stable.offSprint).toEqual({ data: [], error: null });
+  expect(stable.ticketMerged).toEqual({ data: [], error: null });
+});
 
-  it("reads the deck's merged PRs from the shared list, under the refreshKey", async () => {
-    vi.mocked(jira.getSprintTickets).mockResolvedValue({ tickets: [] } as any);
-    vi.mocked(jira.getOffSprintTickets).mockResolvedValue({ issues: [] });
-    vi.mocked(fetchMyMergedPRs).mockRejectedValue(new Error("gh down"));
-    const now = new Date("2026-10-14T12:00:00Z");
-    const stable = await fetchWorkdayStable(3, undefined, now);
-    expect(fetchMyMergedPRs).toHaveBeenCalledWith(3, now);
-    expect(stable.ticketMerged).toEqual({ data: null, error: "gh down" });
-  });
+it("reads the deck's merged PRs from the shared list, under the refreshKey", async () => {
+  vi.mocked(jira.getSprintTickets).mockResolvedValue({ tickets: [] } as any);
+  vi.mocked(jira.getOffSprintTickets).mockResolvedValue({ issues: [] });
+  vi.mocked(fetchMyMergedPRs).mockRejectedValue(new Error("gh down"));
+  const now = new Date("2026-10-14T12:00:00Z");
+  const stable = await fetchWorkdayStable(3, undefined, now);
+  expect(fetchMyMergedPRs).toHaveBeenCalledWith(3, now);
+  expect(stable.ticketMerged).toEqual({ data: null, error: "gh down" });
+});
 
-  it("passes since to the since-dependent fetches, and runs no merged search of its own", async () => {
-    const since = new Date("2026-10-08T00:00:00Z");
-    vi.mocked(jira.getDoneSince).mockResolvedValue({ tickets: [] });
-    vi.mocked(gh.getReviewedSince).mockRejectedValue(new Error("gh down"));
-    const res = await fetchWorkdaySince(since);
-    expect(jira.getDoneSince).toHaveBeenCalledWith(since, undefined);
-    expect(gh.getMergedPrs).not.toHaveBeenCalled();
-    expect(res).toEqual({
-      doneTickets: { data: [], error: null },
-      reviewed: { data: null, error: "gh down" },
-    });
+it("passes since to the since-dependent fetches, and runs no merged search of its own", async () => {
+  const since = new Date("2026-10-08T00:00:00Z");
+  vi.mocked(jira.getDoneSince).mockResolvedValue({ tickets: [] });
+  vi.mocked(gh.getReviewedSince).mockRejectedValue(new Error("gh down"));
+  const res = await fetchWorkdaySince(since);
+  expect(jira.getDoneSince).toHaveBeenCalledWith(since, undefined);
+  expect(gh.getMergedPrs).not.toHaveBeenCalled();
+  expect(res).toEqual({
+    doneTickets: { data: [], error: null },
+    reviewed: { data: null, error: "gh down" },
   });
+});
 ```
 
 4. In `describe("workday cache")`, change `sinceParts` to:
 
 ```ts
-  const sinceParts = { doneTickets: ok([]), reviewed: ok([]) };
+const sinceParts = { doneTickets: ok([]), reviewed: ok([]) };
 ```
 
 - [ ] **Step 6: Write the failing hook test**
@@ -424,32 +428,32 @@ In `src/hooks/useWorkdayExtras.test.ts`:
 2. In `beforeEach`, change the `fetchWorkdaySince` mock to:
 
 ```ts
-  vi.mocked(fetchWorkdaySince).mockResolvedValue({
-    doneTickets: ok([]),
-    reviewed: ok([]),
-  });
+vi.mocked(fetchWorkdaySince).mockResolvedValue({
+  doneTickets: ok([]),
+  reviewed: ok([]),
+});
 ```
 
 3. Append this test inside `describe("useWorkdayExtras")`:
 
 ```ts
-  it("derives Merged recently from the ticket list by since, with no request of its own", async () => {
-    vi.mocked(fetchWorkdayStable).mockResolvedValue({
-      sprint: ok([]),
-      offSprint: ok([]),
-      ticketMerged: ok([
-        { number: 1, merged_at: "2026-10-28T09:00:00Z" },
-        { number: 2, merged_at: "2026-10-20T09:00:00Z" },
-      ] as GitHubPR[]),
-    });
-    const { result, rerender } = renderHook((s: Date) => useWorkdayExtras(true, s, 0), {
-      initialProps: since,
-    });
-    await waitFor(() => expect(result.current.merged.data?.map((p) => p.number)).toEqual([1]));
-    rerender(new Date("2026-10-19T00:00:00Z"));
-    expect(result.current.merged.data?.map((p) => p.number)).toEqual([1, 2]);
-    expect(fetchWorkdayStable).toHaveBeenCalledTimes(1);
+it("derives Merged recently from the ticket list by since, with no request of its own", async () => {
+  vi.mocked(fetchWorkdayStable).mockResolvedValue({
+    sprint: ok([]),
+    offSprint: ok([]),
+    ticketMerged: ok([
+      { number: 1, merged_at: "2026-10-28T09:00:00Z" },
+      { number: 2, merged_at: "2026-10-20T09:00:00Z" },
+    ] as GitHubPR[]),
   });
+  const { result, rerender } = renderHook((s: Date) => useWorkdayExtras(true, s, 0), {
+    initialProps: since,
+  });
+  await waitFor(() => expect(result.current.merged.data?.map((p) => p.number)).toEqual([1]));
+  rerender(new Date("2026-10-19T00:00:00Z"));
+  expect(result.current.merged.data?.map((p) => p.number)).toEqual([1, 2]);
+  expect(fetchWorkdayStable).toHaveBeenCalledTimes(1);
+});
 ```
 
 - [ ] **Step 7: Run them to verify they fail**
@@ -474,11 +478,11 @@ import { fetchMyMergedPRs } from "./github";
 In `WorkdayExtras`, update the two doc comments:
 
 ```ts
-  /** My PRs merged since the lookback, filtered from `ticketMerged` (no request of its own). */
-  merged: Part<GitHubPR[]>;
-  reviewed: Part<ReviewedPR[]>;
-  /** My PRs merged in the last MY_MERGED_DAYS (services/github), listed under their deck tickets. */
-  ticketMerged: Part<GitHubPR[]>;
+/** My PRs merged since the lookback, filtered from `ticketMerged` (no request of its own). */
+merged: Part<GitHubPR[]>;
+reviewed: Part<ReviewedPR[]>;
+/** My PRs merged in the last MY_MERGED_DAYS (services/github), listed under their deck tickets. */
+ticketMerged: Part<GitHubPR[]>;
 ```
 
 Delete `TICKET_MERGED_DAYS`, its doc comment and `TICKET_MERGED_MAX`. Change `SinceParts`:
@@ -544,27 +548,27 @@ In the stable effect, change the call to `fetchWorkdayStable(refreshKey, ctrl.si
 In the since effect, reset only the two fetched parts:
 
 ```ts
-    setExtras((prev) => ({
-      ...prev,
-      doneTickets: EMPTY_EXTRAS.doneTickets,
-      reviewed: EMPTY_EXTRAS.reviewed,
-    }));
+setExtras((prev) => ({
+  ...prev,
+  doneTickets: EMPTY_EXTRAS.doneTickets,
+  reviewed: EMPTY_EXTRAS.reviewed,
+}));
 ```
 
 Replace `return extras;` with:
 
 ```ts
-  // Merged recently / Standup read my merged PRs since the lookback: a filter of
-  // the ticket list, so they cost no request and follow a lookback change at once.
-  // The ticket list keeps its last value through a refetch, so neither blinks out.
-  const merged = useMemo<Part<GitHubPR[]>>(
-    () =>
-      extras.ticketMerged.data
-        ? { data: mergedSince(extras.ticketMerged.data, new Date(sinceMs)), error: null }
-        : extras.ticketMerged,
-    [extras.ticketMerged, sinceMs],
-  );
-  return useMemo(() => ({ ...extras, merged }), [extras, merged]);
+// Merged recently / Standup read my merged PRs since the lookback: a filter of
+// the ticket list, so they cost no request and follow a lookback change at once.
+// The ticket list keeps its last value through a refetch, so neither blinks out.
+const merged = useMemo<Part<GitHubPR[]>>(
+  () =>
+    extras.ticketMerged.data
+      ? { data: mergedSince(extras.ticketMerged.data, new Date(sinceMs)), error: null }
+      : extras.ticketMerged,
+  [extras.ticketMerged, sinceMs],
+);
+return useMemo(() => ({ ...extras, merged }), [extras, merged]);
 ```
 
 - [ ] **Step 10: Run them to verify they pass**
@@ -645,30 +649,30 @@ const RECENTLY_MERGED_DAYS = 3;
 Replace the merged-fetch block (the comment starting "Merged PRs are fetched only once…", the `seenRefreshKey` ref and the effect, ~lines 257–281) with:
 
 ```ts
-  // Merged PRs are fetched only once the Recently Merged sub-tab is opened, so
-  // they don't compete with the open-PR load. It's the shared merged list
-  // Workday reads too, kept per refreshKey: a Refresh while on Open is honored
-  // the next time Merged is opened.
-  const showingMerged = subTab === "merged";
-  useEffect(() => {
-    if (!configured || !showingMerged) return;
-    let cancelled = false;
-    setMergedPRsLoading(true);
-    fetchMyMergedPRs(refreshKey)
-      .then((data) => {
-        if (cancelled) return;
-        const since = new Date(Date.now() - RECENTLY_MERGED_DAYS * 24 * 60 * 60 * 1000);
-        setMergedPRs(mergedSince(data, since));
-        setMergedPRsLoaded(true);
-      })
-      .catch((err) => console.error("Failed to fetch recently merged PRs:", err))
-      .finally(() => {
-        if (!cancelled) setMergedPRsLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [configured, refreshKey, showingMerged]);
+// Merged PRs are fetched only once the Recently Merged sub-tab is opened, so
+// they don't compete with the open-PR load. It's the shared merged list
+// Workday reads too, kept per refreshKey: a Refresh while on Open is honored
+// the next time Merged is opened.
+const showingMerged = subTab === "merged";
+useEffect(() => {
+  if (!configured || !showingMerged) return;
+  let cancelled = false;
+  setMergedPRsLoading(true);
+  fetchMyMergedPRs(refreshKey)
+    .then((data) => {
+      if (cancelled) return;
+      const since = new Date(Date.now() - RECENTLY_MERGED_DAYS * 24 * 60 * 60 * 1000);
+      setMergedPRs(mergedSince(data, since));
+      setMergedPRsLoaded(true);
+    })
+    .catch((err) => console.error("Failed to fetch recently merged PRs:", err))
+    .finally(() => {
+      if (!cancelled) setMergedPRsLoading(false);
+    });
+  return () => {
+    cancelled = true;
+  };
+}, [configured, refreshKey, showingMerged]);
 ```
 
 If `useRef` is no longer used anywhere in the file, drop it from the React import (`yarn lint` flags it).
@@ -696,11 +700,13 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 3: Standup-only data on demand
 
 **Files:**
+
 - Modify: `src/hooks/useWorkdayExtras.ts`
 - Modify: `src/views/workday/WorkdayView.tsx:282`
 - Test: `src/hooks/useWorkdayExtras.test.ts`
 
 **Interfaces:**
+
 - Consumes: Task 2's hook.
 - Produces: `export interface WorkdayExtrasOptions { needsDone: boolean }`. New signature: `useWorkdayExtras(configured: boolean, since: Date, refreshKey: number, opts: WorkdayExtrasOptions): WorkdayExtras`.
 
@@ -714,9 +720,9 @@ Expected: only `WorkdayView.tsx`, in `offSprintKeysOf` (`s.done.items`). That on
 In `src/hooks/useWorkdayExtras.test.ts`, pass the new options everywhere the hook is called. In `mountLoaded`:
 
 ```ts
-  const hook = renderHook((key: number) => useWorkdayExtras(true, since, key, { needsDone: true }), {
-    initialProps: refreshKey,
-  });
+const hook = renderHook((key: number) => useWorkdayExtras(true, since, key, { needsDone: true }), {
+  initialProps: refreshKey,
+});
 ```
 
 In the other tests, add `{ needsDone: true }` as the 4th argument: the revisit test, the "refresh elsewhere" test and the Task 2 derive test.
@@ -724,23 +730,23 @@ In the other tests, add `{ needsDone: true }` as the 4th argument: the revisit t
 Append:
 
 ```ts
-  it("leaves the done-since parts unfetched while Focus is showing", async () => {
-    const { result } = renderHook(() => useWorkdayExtras(true, since, 0, { needsDone: false }));
-    await waitFor(() => expect(result.current.ticketMerged.data).not.toBeNull());
-    expect(fetchWorkdaySince).not.toHaveBeenCalled();
-    expect(result.current.doneTickets).toEqual({ data: null, error: null });
-  });
+it("leaves the done-since parts unfetched while Focus is showing", async () => {
+  const { result } = renderHook(() => useWorkdayExtras(true, since, 0, { needsDone: false }));
+  await waitFor(() => expect(result.current.ticketMerged.data).not.toBeNull());
+  expect(fetchWorkdaySince).not.toHaveBeenCalled();
+  expect(result.current.doneTickets).toEqual({ data: null, error: null });
+});
 
-  it("fetches the done-since parts once List or Standup opens", async () => {
-    const { result, rerender } = renderHook(
-      (needsDone: boolean) => useWorkdayExtras(true, since, 0, { needsDone }),
-      { initialProps: false },
-    );
-    await waitFor(() => expect(result.current.ticketMerged.data).not.toBeNull());
-    rerender(true);
-    await waitFor(() => expect(result.current.doneTickets.data).toEqual([]));
-    expect(fetchWorkdaySince).toHaveBeenCalledTimes(1);
-  });
+it("fetches the done-since parts once List or Standup opens", async () => {
+  const { result, rerender } = renderHook(
+    (needsDone: boolean) => useWorkdayExtras(true, since, 0, { needsDone }),
+    { initialProps: false },
+  );
+  await waitFor(() => expect(result.current.ticketMerged.data).not.toBeNull());
+  rerender(true);
+  await waitFor(() => expect(result.current.doneTickets.data).toEqual([]));
+  expect(fetchWorkdaySince).toHaveBeenCalledTimes(1);
+});
 ```
 
 - [ ] **Step 3: Run them to verify they fail**
@@ -772,10 +778,10 @@ export function useWorkdayExtras(
 ```
 
 ```ts
-  useEffect(() => {
-    if (!configured || !needsDone) return;
-    // …existing body unchanged…
-  }, [configured, needsDone, sinceMs, refreshKey]);
+useEffect(() => {
+  if (!configured || !needsDone) return;
+  // …existing body unchanged…
+}, [configured, needsDone, sinceMs, refreshKey]);
 ```
 
 Add to the hook's doc comment: `Done tickets and reviewed PRs load only while List or Standup is showing (needsDone); Focus never reads them.`
@@ -785,9 +791,9 @@ Add to the hook's doc comment: `Done tickets and reviewed PRs load only while Li
 In `src/views/workday/WorkdayView.tsx`, line 282:
 
 ```ts
-  // Done tickets and reviewed PRs feed List and Standup only; Focus (and the
-  // phone, which is always Focus) doesn't fetch them.
-  const extras = useWorkdayExtras(configured, since, refreshKey, { needsDone: mode !== "focus" });
+// Done tickets and reviewed PRs feed List and Standup only; Focus (and the
+// phone, which is always Focus) doesn't fetch them.
+const extras = useWorkdayExtras(configured, since, refreshKey, { needsDone: mode !== "focus" });
 ```
 
 - [ ] **Step 6: Run the tests**
@@ -809,6 +815,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 4: One Jira query for assigned tickets
 
 **Files:**
+
 - Modify: `src/types.ts` (`JiraIssue`, after `codeReviewers` ~line 43)
 - Modify: `src/api/jira/issues.ts` (constants ~line 10–30, `mapIssue` ~33, `getIssues` ~82)
 - Modify: `src/api/jira/workday.ts` (remove `getSprintTickets`, `getOffSprintTickets`, helpers)
@@ -820,6 +827,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - Test: `src/api/jira/index.test.ts`, `src/api/jira/workday.test.ts`, `src/services/workday.test.ts`, `src/hooks/useWorkdayExtras.test.ts`
 
 **Interfaces:**
+
 - Consumes: Task 3's `WorkdayExtrasOptions`.
 - Produces:
   - `JiraIssue.openSprint?: string | null`, `JiraIssue.points?: number | null`, `JiraIssue.flagged?: boolean`
@@ -835,54 +843,54 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 In `src/api/jira/index.test.ts`, extend the existing `./issues` import to `import { mapIssue, resetMyselfCache } from "./issues";`. Append inside `describe("getIssues")`:
 
 ```ts
-    it("asks for open-sprint tickets however old, with sprint, points and flagged", async () => {
-      const adapter = vi.fn(async () => ({ data: { issues: [] } }));
-      httpMock.adapter = adapter as any;
-      await getIssues();
-      const data = JSON.parse((adapter as any).mock.calls[0][0].data);
-      expect(data.jql).toBe(
-        "assignee = currentUser() AND resolution = Unresolved AND statusCategory != Done AND (updated >= -90d OR sprint in openSprints()) ORDER BY updated DESC",
-      );
-      expect(data.fields).toEqual(
-        expect.arrayContaining(["customfield_10020", "customfield_10127", "customfield_10021"]),
-      );
-    });
+it("asks for open-sprint tickets however old, with sprint, points and flagged", async () => {
+  const adapter = vi.fn(async () => ({ data: { issues: [] } }));
+  httpMock.adapter = adapter as any;
+  await getIssues();
+  const data = JSON.parse((adapter as any).mock.calls[0][0].data);
+  expect(data.jql).toBe(
+    "assignee = currentUser() AND resolution = Unresolved AND statusCategory != Done AND (updated >= -90d OR sprint in openSprints()) ORDER BY updated DESC",
+  );
+  expect(data.fields).toEqual(
+    expect.arrayContaining(["customfield_10020", "customfield_10127", "customfield_10021"]),
+  );
+});
 
-    it("maps each ticket's open sprint, points and flagged", async () => {
-      httpMock.adapter = vi.fn(async () => ({
-        data: {
-          issues: [
-            {
-              key: "CCP-1",
-              fields: {
-                summary: "One",
-                customfield_10020: [
-                  { name: "Sprint 41", state: "closed" },
-                  { name: "Sprint 42", state: "active" },
-                ],
-                customfield_10127: 3,
-                customfield_10021: [{ value: "Impediment" }],
-              },
-            },
-            {
-              key: "CCP-2",
-              fields: { summary: "Two", customfield_10020: [{ name: "Sprint 41", state: "closed" }] },
-            },
-            { key: "CCP-3", fields: { summary: "Three" } },
-          ],
+it("maps each ticket's open sprint, points and flagged", async () => {
+  httpMock.adapter = vi.fn(async () => ({
+    data: {
+      issues: [
+        {
+          key: "CCP-1",
+          fields: {
+            summary: "One",
+            customfield_10020: [
+              { name: "Sprint 41", state: "closed" },
+              { name: "Sprint 42", state: "active" },
+            ],
+            customfield_10127: 3,
+            customfield_10021: [{ value: "Impediment" }],
+          },
         },
-      })) as any;
-      const { issues } = await getIssues();
-      expect(issues.map((i: any) => [i.key, i.openSprint, i.points, i.flagged])).toEqual([
-        ["CCP-1", "Sprint 42", 3, true],
-        ["CCP-2", null, null, false],
-        ["CCP-3", null, null, false],
-      ]);
-    });
+        {
+          key: "CCP-2",
+          fields: { summary: "Two", customfield_10020: [{ name: "Sprint 41", state: "closed" }] },
+        },
+        { key: "CCP-3", fields: { summary: "Three" } },
+      ],
+    },
+  })) as any;
+  const { issues } = await getIssues();
+  expect(issues.map((i: any) => [i.key, i.openSprint, i.points, i.flagged])).toEqual([
+    ["CCP-1", "Sprint 42", 3, true],
+    ["CCP-2", null, null, false],
+    ["CCP-3", null, null, false],
+  ]);
+});
 
-    it("leaves the sprint fields off lists that didn't ask for them", () => {
-      expect(mapIssue({ key: "X-1", fields: {} })).not.toHaveProperty("openSprint");
-    });
+it("leaves the sprint fields off lists that didn't ask for them", () => {
+  expect(mapIssue({ key: "X-1", fields: {} })).not.toHaveProperty("openSprint");
+});
 ```
 
 - [ ] **Step 2: Run them to verify they fail**
@@ -913,7 +921,12 @@ In `src/api/jira/issues.ts`, after `BASE_ISSUE_FIELDS`, add:
  * The assigned list also carries what Workday splits sprint / off-sprint on
  * (services/workday sprintParts), so neither needs a query of its own.
  */
-const ASSIGNED_ISSUE_FIELDS = [...BASE_ISSUE_FIELDS, SPRINT_FIELD, STORY_POINTS_FIELD, FLAGGED_FIELD];
+const ASSIGNED_ISSUE_FIELDS = [
+  ...BASE_ISSUE_FIELDS,
+  SPRINT_FIELD,
+  STORY_POINTS_FIELD,
+  FLAGGED_FIELD,
+];
 
 /** Active sprint's name, else the first non-closed one, else null. */
 export function sprintNameOf(f: any): string | null {
@@ -939,28 +952,28 @@ export function mapIssue(
 ```
 
 ```ts
-  if (opts.withSprint) {
-    mapped.openSprint = sprintNameOf(f);
-    mapped.points = typeof f[STORY_POINTS_FIELD] === "number" ? f[STORY_POINTS_FIELD] : null;
-    mapped.flagged = isFlagged(f);
-  }
-  return mapped;
+if (opts.withSprint) {
+  mapped.openSprint = sprintNameOf(f);
+  mapped.points = typeof f[STORY_POINTS_FIELD] === "number" ? f[STORY_POINTS_FIELD] : null;
+  mapped.flagged = isFlagged(f);
+}
+return mapped;
 ```
 
 In `getIssues`, replace the JQL line, the fields and the mapping:
 
 ```ts
-  // One query for every "assigned to me" list: My Issues, and Workday's sprint
-  // and off-sprint split. Open-sprint tickets count however long ago they were touched.
-  const jql = `assignee = currentUser() AND resolution = Unresolved AND statusCategory != Done AND (updated >= -90d OR sprint in openSprints()) ORDER BY updated DESC`;
+// One query for every "assigned to me" list: My Issues, and Workday's sprint
+// and off-sprint split. Open-sprint tickets count however long ago they were touched.
+const jql = `assignee = currentUser() AND resolution = Unresolved AND statusCategory != Done AND (updated >= -90d OR sprint in openSprints()) ORDER BY updated DESC`;
 ```
 
 ```ts
-    const payload: Record<string, any> = { jql, fields: ASSIGNED_ISSUE_FIELDS, maxResults: 100 };
+const payload: Record<string, any> = { jql, fields: ASSIGNED_ISSUE_FIELDS, maxResults: 100 };
 ```
 
 ```ts
-  return { issues: raw.map((issue) => mapIssue(issue, { withSprint: true })) };
+return { issues: raw.map((issue) => mapIssue(issue, { withSprint: true })) };
 ```
 
 - [ ] **Step 4: Run them to verify they pass**
@@ -971,6 +984,7 @@ Expected: PASS
 - [ ] **Step 5: Remove the two Workday Jira queries**
 
 In `src/api/jira/workday.ts`, delete:
+
 - `getSprintTickets`
 - `getOffSprintTickets`
 - the local `sprintNameOf` and `isFlagged`
@@ -1012,34 +1026,34 @@ vi.mock("../api/jira/workday", () => ({
 3. Replace `"isolates failures per part"` and `"reads the deck's merged PRs from the shared list…"` with:
 
 ```ts
-  it("isolates failures per part", async () => {
-    vi.mocked(jira.getDoneSince).mockRejectedValue(new Error("jira boom"));
-    vi.mocked(gh.getReviewedSince).mockResolvedValue({ reviews: [] });
-    const res = await fetchWorkdaySince(new Date("2026-10-08T00:00:00Z"));
-    expect(res.doneTickets).toEqual({ data: null, error: "jira boom" });
-    expect(res.reviewed).toEqual({ data: [], error: null });
-  });
+it("isolates failures per part", async () => {
+  vi.mocked(jira.getDoneSince).mockRejectedValue(new Error("jira boom"));
+  vi.mocked(gh.getReviewedSince).mockResolvedValue({ reviews: [] });
+  const res = await fetchWorkdaySince(new Date("2026-10-08T00:00:00Z"));
+  expect(res.doneTickets).toEqual({ data: null, error: "jira boom" });
+  expect(res.reviewed).toEqual({ data: [], error: null });
+});
 
-  it("fetches only the shared merged list for the stable group, under the refreshKey", async () => {
-    vi.mocked(fetchMyMergedPRs).mockRejectedValue(new Error("gh down"));
-    const now = new Date("2026-10-14T12:00:00Z");
-    const stable = await fetchWorkdayStable(3, now);
-    expect(fetchMyMergedPRs).toHaveBeenCalledWith(3, now);
-    expect(stable).toEqual({ ticketMerged: { data: null, error: "gh down" } });
-  });
+it("fetches only the shared merged list for the stable group, under the refreshKey", async () => {
+  vi.mocked(fetchMyMergedPRs).mockRejectedValue(new Error("gh down"));
+  const now = new Date("2026-10-14T12:00:00Z");
+  const stable = await fetchWorkdayStable(3, now);
+  expect(fetchMyMergedPRs).toHaveBeenCalledWith(3, now);
+  expect(stable).toEqual({ ticketMerged: { data: null, error: "gh down" } });
+});
 ```
 
 4. In `describe("workday cache")`, change `stable` and the failed-part test:
 
 ```ts
-  const stable = { ticketMerged: ok([]) };
+const stable = { ticketMerged: ok([]) };
 ```
 
 ```ts
-  it("doesn't keep a group with a failed part, so the next visit retries it", () => {
-    rememberWorkdayStable(3, { ticketMerged: { data: null, error: "gh down" } });
-    expect(cachedWorkdayStable(3)).toBeNull();
-  });
+it("doesn't keep a group with a failed part, so the next visit retries it", () => {
+  rememberWorkdayStable(3, { ticketMerged: { data: null, error: "gh down" } });
+  expect(cachedWorkdayStable(3)).toBeNull();
+});
 ```
 
 5. Append:
@@ -1084,7 +1098,10 @@ describe("sprintParts", () => {
       openSprint: "Sprint 42",
       points: 3,
       flagged: true,
-      status: { name: "In Progress", statusCategory: { key: "indeterminate", colorName: "yellow" } },
+      status: {
+        name: "In Progress",
+        statusCategory: { key: "indeterminate", colorName: "yellow" },
+      },
     });
     const { sprint, offSprint } = sprintParts(
       { issues: [inSprint, issue("CCP-2")], loaded: true, error: null },
@@ -1132,10 +1149,10 @@ const noneAssigned = { issues: [] as JiraIssue[], loaded: true, error: null };
 ```
 
 ```ts
-  const hook = renderHook(
-    (key: number) => useWorkdayExtras(true, since, key, { needsDone: true, assigned: noneAssigned }),
-    { initialProps: refreshKey },
-  );
+const hook = renderHook(
+  (key: number) => useWorkdayExtras(true, since, key, { needsDone: true, assigned: noneAssigned }),
+  { initialProps: refreshKey },
+);
 ```
 
 In the revisit test: `useWorkdayExtras(true, since, 0, { needsDone: true, assigned: noneAssigned })`.
@@ -1143,26 +1160,26 @@ In the revisit test: `useWorkdayExtras(true, since, 0, { needsDone: true, assign
 4. Append:
 
 ```ts
-  it("splits sprint and off-sprint from the assigned list instead of fetching them", () => {
-    const assigned = {
-      issues: [
-        {
-          key: "CCP-1",
-          summary: "One",
-          status: { name: "To Do", statusCategory: { key: "new", colorName: "" } },
-          updated: new Date().toISOString(),
-          openSprint: "Sprint 42",
-        } as JiraIssue,
-      ],
-      loaded: true,
-      error: null,
-    };
-    const { result } = renderHook(() =>
-      useWorkdayExtras(true, since, 0, { needsDone: false, assigned }),
-    );
-    expect(result.current.sprint.data?.map((t) => t.key)).toEqual(["CCP-1"]);
-    expect(result.current.offSprint.data).toEqual([]);
-  });
+it("splits sprint and off-sprint from the assigned list instead of fetching them", () => {
+  const assigned = {
+    issues: [
+      {
+        key: "CCP-1",
+        summary: "One",
+        status: { name: "To Do", statusCategory: { key: "new", colorName: "" } },
+        updated: new Date().toISOString(),
+        openSprint: "Sprint 42",
+      } as JiraIssue,
+    ],
+    loaded: true,
+    error: null,
+  };
+  const { result } = renderHook(() =>
+    useWorkdayExtras(true, since, 0, { needsDone: false, assigned }),
+  );
+  expect(result.current.sprint.data?.map((t) => t.key)).toEqual(["CCP-1"]);
+  expect(result.current.offSprint.data).toEqual([]);
+});
 ```
 
 - [ ] **Step 8: Run them to verify they fail**
@@ -1281,20 +1298,20 @@ export interface WorkdayExtrasOptions {
 Destructure `const { needsDone, assigned } = opts;`. In the stable effect, delete the `setExtras` that resets `sprint`/`offSprint` (and its comment line about them). Call `fetchWorkdayStable(refreshKey)` with no signal. Keep the `AbortController` only to ignore a result after unmount:
 
 ```ts
-    const ctrl = new AbortController();
-    fetchWorkdayStable(refreshKey).then((res) => {
-      if (ctrl.signal.aborted) return;
-      rememberWorkdayStable(refreshKey, res);
-      setExtras((prev) => ({ ...prev, ...res }));
-    });
-    return () => ctrl.abort();
+const ctrl = new AbortController();
+fetchWorkdayStable(refreshKey).then((res) => {
+  if (ctrl.signal.aborted) return;
+  rememberWorkdayStable(refreshKey, res);
+  setExtras((prev) => ({ ...prev, ...res }));
+});
+return () => ctrl.abort();
 ```
 
 Replace the final `return useMemo(() => ({ ...extras, merged }), [extras, merged]);` with:
 
 ```ts
-  const sprint = useMemo(() => sprintParts(assigned, new Date()), [assigned]);
-  return useMemo(() => ({ ...extras, merged, ...sprint }), [extras, merged, sprint]);
+const sprint = useMemo(() => sprintParts(assigned, new Date()), [assigned]);
+return useMemo(() => ({ ...extras, merged, ...sprint }), [extras, merged, sprint]);
 ```
 
 - [ ] **Step 11: Wire Workday and App**
@@ -1312,16 +1329,16 @@ In `src/views/workday/WorkdayView.tsx`, add to `WorkdayViewProps` after `sourceE
 Add `assignedLoaded = true,` to the props destructure, next to `sourcesLoaded = true,`. Replace the hook call from Task 3 with:
 
 ```ts
-  // Sprint and off-sprint are split from the assigned list (no Jira call of
-  // their own). Done tickets and reviewed PRs feed List and Standup only.
-  const assigned = useMemo(
-    () => ({ issues: assignedIssues, loaded: assignedLoaded, error: sourceError }),
-    [assignedIssues, assignedLoaded, sourceError],
-  );
-  const extras = useWorkdayExtras(configured, since, refreshKey, {
-    needsDone: mode !== "focus",
-    assigned,
-  });
+// Sprint and off-sprint are split from the assigned list (no Jira call of
+// their own). Done tickets and reviewed PRs feed List and Standup only.
+const assigned = useMemo(
+  () => ({ issues: assignedIssues, loaded: assignedLoaded, error: sourceError }),
+  [assignedIssues, assignedLoaded, sourceError],
+);
+const extras = useWorkdayExtras(configured, since, refreshKey, {
+  needsDone: mode !== "focus",
+  assigned,
+});
 ```
 
 (`assignedIssues` is already destructured from props; if it's read off `props.` instead, use `props.assignedIssues`.)
@@ -1355,11 +1372,13 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 5: Save the GitHub mention caches
 
 **Files:**
+
 - Modify: `src/api/github/notifications.ts`
 - Modify: `src/api/github/index.ts` (`getGithubMentions`, ~line 270)
 - Test: `src/api/github/costs.test.ts`
 
 **Interfaces:**
+
 - Produces (`src/api/github/notifications.ts`):
   - `export const MENTIONS_CACHE_KEY = "dev-home-mentions-cache"`
   - `export function trimNotification(n: any): any`
@@ -1581,9 +1600,9 @@ export function resetMentionsCache(): void {
 In `fetchAllNotifications`, keep the trimmed shape in memory as well, so memory and the saved copy match:
 
 ```ts
-    for (const n of data) {
-      if (ALLOWED_REASONS.has(n.reason)) all.push(trimNotification(n));
-    }
+for (const n of data) {
+  if (ALLOWED_REASONS.has(n.reason)) all.push(trimNotification(n));
+}
 ```
 
 - [ ] **Step 4: Hydrate and save around a mentions refresh**
@@ -1591,17 +1610,17 @@ In `fetchAllNotifications`, keep the trimmed shape in memory as well, so memory 
 In `src/api/github/index.ts`, add `hydrateMentionsCache` and `saveMentionsCache` to the `./notifications` import. In `getGithubMentions`:
 
 ```ts
-  hydrateMentionsCache();
-  const allNotifications = await fetchAllNotifications(github, since, signal);
+hydrateMentionsCache();
+const allNotifications = await fetchAllNotifications(github, since, signal);
 ```
 
 Replace the `const mentions = [...]` block with:
 
 ```ts
-  const threadMentions = await fetchCommentsInBatches(notifications, github);
-  // Saved before the own-PR search settles, so its failure can't lose the threads' work.
-  saveMentionsCache();
-  const mentions = [...threadMentions, ...(await ownPrComments)];
+const threadMentions = await fetchCommentsInBatches(notifications, github);
+// Saved before the own-PR search settles, so its failure can't lose the threads' work.
+saveMentionsCache();
+const mentions = [...threadMentions, ...(await ownPrComments)];
 ```
 
 - [ ] **Step 5: Run the mention tests**
@@ -1626,6 +1645,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 6: One GraphQL query for mention open-state checks
 
 **Files:**
+
 - Modify: `src/api/http/github.ts:21-40`
 - Modify: `src/api/github/queries.ts` (append)
 - Modify: `src/api/github/notifications.ts` (`filterOpenNotifications` ~line 147, `fetchNotificationComment` ~line 192)
@@ -1633,6 +1653,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - Test: `src/api/http/clients.test.ts`, `src/api/github/queries.test.ts`, `src/api/github/costs.test.ts`
 
 **Interfaces:**
+
 - Consumes: Task 5's caches and `trimNotification`.
 - Produces:
   - `githubGraphql(query, variables?, opts?: { signal?: AbortSignal; allowPartial?: boolean })`
@@ -1645,32 +1666,32 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 In `src/api/http/clients.test.ts`, after `"githubGraphql throws on GraphQL errors"`:
 
 ```ts
-  it("githubGraphql returns partial data with allowPartial", async () => {
-    httpMock.adapter = vi.fn(async (config) => ({
-      data: { data: { s0: { ok: 1 }, s1: null }, errors: [{ message: "Could not resolve" }] },
-      status: 200,
-      statusText: "OK",
-      headers: {},
-      config,
-    }));
-    await expect(githubGraphql("query{x}", {}, { allowPartial: true })).resolves.toEqual({
-      s0: { ok: 1 },
-      s1: null,
-    });
+it("githubGraphql returns partial data with allowPartial", async () => {
+  httpMock.adapter = vi.fn(async (config) => ({
+    data: { data: { s0: { ok: 1 }, s1: null }, errors: [{ message: "Could not resolve" }] },
+    status: 200,
+    statusText: "OK",
+    headers: {},
+    config,
+  }));
+  await expect(githubGraphql("query{x}", {}, { allowPartial: true })).resolves.toEqual({
+    s0: { ok: 1 },
+    s1: null,
   });
+});
 
-  it("githubGraphql still throws with allowPartial when there's no data", async () => {
-    httpMock.adapter = vi.fn(async (config) => ({
-      data: { data: null, errors: [{ message: "x" }] },
-      status: 200,
-      statusText: "OK",
-      headers: {},
-      config,
-    }));
-    await expect(githubGraphql("query{x}", {}, { allowPartial: true })).rejects.toThrow(
-      "GitHub GraphQL error: x",
-    );
-  });
+it("githubGraphql still throws with allowPartial when there's no data", async () => {
+  httpMock.adapter = vi.fn(async (config) => ({
+    data: { data: null, errors: [{ message: "x" }] },
+    status: 200,
+    statusText: "OK",
+    headers: {},
+    config,
+  }));
+  await expect(githubGraphql("query{x}", {}, { allowPartial: true })).rejects.toThrow(
+    "GitHub GraphQL error: x",
+  );
+});
 ```
 
 In `src/api/github/queries.test.ts`, add `buildSubjectStatesQuery` to the import and append:
@@ -1825,13 +1846,13 @@ function subjectsChecked(): string[] {
 In `beforeEach`, reset them (`closedSubjects = new Set(); missingSubjects = new Set();`). Change the adapter's GraphQL branch:
 
 ```ts
-    if (url.endsWith("/graphql")) {
-      if (isSubjectStates(config)) {
-        return response(config, subjectStatesBody(JSON.parse(config.data).variables));
-      }
-      // Own-PR comments search.
-      return response(config, { data: { search: { nodes: ownPrs } } });
-    }
+if (url.endsWith("/graphql")) {
+  if (isSubjectStates(config)) {
+    return response(config, subjectStatesBody(JSON.parse(config.data).variables));
+  }
+  // Own-PR comments search.
+  return response(config, { data: { search: { nodes: ownPrs } } });
+}
 ```
 
 Keep `subjectCalls()` (REST `/pulls/N` GETs). The tests below use it to assert that none happen.
@@ -1841,101 +1862,101 @@ Keep `subjectCalls()` (REST `/pulls/N` GETs). The tests below use it to assert t
 In `describe("getGithubMentions caching")`, replace these tests (same names unless noted):
 
 ```ts
-  it("builds the mention from the batched subject when the latest event is the PR itself", async () => {
-    const n = notification(1);
-    n.subject.latest_comment_url = n.subject.url;
-    inbox = [n];
-    const { mentions } = await getGithubMentions();
-    expect(subjectCalls()).toHaveLength(0);
-    expect(subjectBatches()).toHaveLength(1);
-    expect(mentions).toMatchObject([
-      {
-        id: 1000,
-        html_url: "https://github.com/test-org/app/pull/1",
-        body: "PR body 1",
-        user: { login: "carol" },
-      },
-    ]);
-  });
+it("builds the mention from the batched subject when the latest event is the PR itself", async () => {
+  const n = notification(1);
+  n.subject.latest_comment_url = n.subject.url;
+  inbox = [n];
+  const { mentions } = await getGithubMentions();
+  expect(subjectCalls()).toHaveLength(0);
+  expect(subjectBatches()).toHaveLength(1);
+  expect(mentions).toMatchObject([
+    {
+      id: 1000,
+      html_url: "https://github.com/test-org/app/pull/1",
+      body: "PR body 1",
+      user: { login: "carol" },
+    },
+  ]);
+});
 
-  it("makes no subject requests on a refresh with unchanged notifications", async () => {
-    inbox = [notification(1), notification(2)];
-    await getGithubMentions();
-    expect(subjectsChecked()).toHaveLength(2);
+it("makes no subject requests on a refresh with unchanged notifications", async () => {
+  inbox = [notification(1), notification(2)];
+  await getGithubMentions();
+  expect(subjectsChecked()).toHaveLength(2);
 
-    adapter.mockClear();
-    const { mentions } = await getGithubMentions();
-    expect(subjectBatches()).toHaveLength(0);
-    expect(mentions).toHaveLength(2);
-  });
+  adapter.mockClear();
+  const { mentions } = await getGithubMentions();
+  expect(subjectBatches()).toHaveLength(0);
+  expect(mentions).toHaveLength(2);
+});
 
-  it("re-checks the subject when a thread's updated_at changes, and drops it once closed", async () => {
-    inbox = [notification(1, "2026-09-01T00:00:00Z")];
-    await getGithubMentions();
+it("re-checks the subject when a thread's updated_at changes, and drops it once closed", async () => {
+  inbox = [notification(1, "2026-09-01T00:00:00Z")];
+  await getGithubMentions();
 
-    adapter.mockClear();
-    inbox = [notification(1, "2026-09-10T00:00:00Z")];
-    closedSubjects.add(1);
-    const { mentions } = await getGithubMentions();
-    expect(subjectsChecked()).toEqual(["test-org/app#1"]);
-    expect(mentions).toEqual([]);
-  });
+  adapter.mockClear();
+  inbox = [notification(1, "2026-09-10T00:00:00Z")];
+  closedSubjects.add(1);
+  const { mentions } = await getGithubMentions();
+  expect(subjectsChecked()).toEqual(["test-org/app#1"]);
+  expect(mentions).toEqual([]);
+});
 
-  it("looks up at most 50 subjects, in one request, when there are more than 50 notifications", async () => {
-    inbox = Array.from({ length: 60 }, (_, i) =>
-      notification(i + 1, new Date(Date.UTC(2026, 8, 1, 0, i + 1)).toISOString()),
-    );
-    await getGithubMentions();
-    expect(subjectBatches()).toHaveLength(1);
-    expect(subjectsChecked()).toHaveLength(50);
-    expect(subjectsChecked()).not.toContain("test-org/app#10");
-  });
+it("looks up at most 50 subjects, in one request, when there are more than 50 notifications", async () => {
+  inbox = Array.from({ length: 60 }, (_, i) =>
+    notification(i + 1, new Date(Date.UTC(2026, 8, 1, 0, i + 1)).toISOString()),
+  );
+  await getGithubMentions();
+  expect(subjectBatches()).toHaveLength(1);
+  expect(subjectsChecked()).toHaveLength(50);
+  expect(subjectsChecked()).not.toContain("test-org/app#10");
+});
 
-  it("evicts cached state for a thread that left the inbox", async () => {
-    inbox = [notification(1), notification(2)];
-    await getGithubMentions();
+it("evicts cached state for a thread that left the inbox", async () => {
+  inbox = [notification(1), notification(2)];
+  await getGithubMentions();
 
-    inbox = [notification(1)];
-    await getGithubMentions();
+  inbox = [notification(1)];
+  await getGithubMentions();
 
-    // Thread 2 returns with the same updated_at, but its cache entries are gone.
-    adapter.mockClear();
-    inbox = [notification(1), notification(2)];
-    await getGithubMentions();
-    expect(subjectsChecked()).toEqual(["test-org/app#2"]);
-    expect(commentCalls()).toEqual([`${API}/repos/test-org/app/issues/comments/2`]);
-  });
+  // Thread 2 returns with the same updated_at, but its cache entries are gone.
+  adapter.mockClear();
+  inbox = [notification(1), notification(2)];
+  await getGithubMentions();
+  expect(subjectsChecked()).toEqual(["test-org/app#2"]);
+  expect(commentCalls()).toEqual([`${API}/repos/test-org/app/issues/comments/2`]);
+});
 
-  it("rechecks cached open subjects after 30 minutes", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-10-01T12:00:00Z"));
-    inbox = [notification(1)];
-    await getGithubMentions();
-    expect(subjectBatches()).toHaveLength(1);
+it("rechecks cached open subjects after 30 minutes", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-01T12:00:00Z"));
+  inbox = [notification(1)];
+  await getGithubMentions();
+  expect(subjectBatches()).toHaveLength(1);
 
-    adapter.mockClear();
-    vi.setSystemTime(new Date("2026-10-01T12:29:00Z"));
-    await getGithubMentions();
-    expect(subjectBatches()).toHaveLength(0);
+  adapter.mockClear();
+  vi.setSystemTime(new Date("2026-10-01T12:29:00Z"));
+  await getGithubMentions();
+  expect(subjectBatches()).toHaveLength(0);
 
-    vi.setSystemTime(new Date("2026-10-01T12:31:00Z"));
-    await getGithubMentions();
-    expect(subjectBatches()).toHaveLength(1);
-  });
+  vi.setSystemTime(new Date("2026-10-01T12:31:00Z"));
+  await getGithubMentions();
+  expect(subjectBatches()).toHaveLength(1);
+});
 
-  it("keeps cached closed subjects until updated_at changes", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-10-01T12:00:00Z"));
-    closedSubjects.add(1);
-    inbox = [notification(1)];
-    await expect(getGithubMentions()).resolves.toEqual({ mentions: [] });
-    expect(subjectBatches()).toHaveLength(1);
+it("keeps cached closed subjects until updated_at changes", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-01T12:00:00Z"));
+  closedSubjects.add(1);
+  inbox = [notification(1)];
+  await expect(getGithubMentions()).resolves.toEqual({ mentions: [] });
+  expect(subjectBatches()).toHaveLength(1);
 
-    adapter.mockClear();
-    vi.setSystemTime(new Date("2026-10-01T14:00:00Z"));
-    await expect(getGithubMentions()).resolves.toEqual({ mentions: [] });
-    expect(subjectBatches()).toHaveLength(0);
-  });
+  adapter.mockClear();
+  vi.setSystemTime(new Date("2026-10-01T14:00:00Z"));
+  await expect(getGithubMentions()).resolves.toEqual({ mentions: [] });
+  expect(subjectBatches()).toHaveLength(0);
+});
 ```
 
 In `"treats a 304 with nothing cached as an empty list, then does a full fetch"`, change `expect(subjectCalls()).toHaveLength(0);` to `expect(subjectBatches()).toHaveLength(0);`.
@@ -1943,53 +1964,53 @@ In `"treats a 304 with nothing cached as an empty list, then does a full fetch"`
 Append to the same describe:
 
 ```ts
-  it("asks about every subject in one GraphQL request, with no REST subject calls", async () => {
-    inbox = [notification(1), notification(2), notification(3)];
-    await getGithubMentions();
-    expect(subjectBatches()).toHaveLength(1);
-    expect([...subjectsChecked()].sort()).toEqual([
-      "test-org/app#1",
-      "test-org/app#2",
-      "test-org/app#3",
-    ]);
-    expect(subjectCalls()).toHaveLength(0);
+it("asks about every subject in one GraphQL request, with no REST subject calls", async () => {
+  inbox = [notification(1), notification(2), notification(3)];
+  await getGithubMentions();
+  expect(subjectBatches()).toHaveLength(1);
+  expect([...subjectsChecked()].sort()).toEqual([
+    "test-org/app#1",
+    "test-org/app#2",
+    "test-org/app#3",
+  ]);
+  expect(subjectCalls()).toHaveLength(0);
+});
+
+it("keeps a thread GitHub can't resolve, and asks about it again next time", async () => {
+  missingSubjects.add(2);
+  inbox = [notification(1), notification(2)];
+  const { mentions } = await getGithubMentions();
+  expect(mentions.map((m) => m.id).sort()).toEqual([1, 2]);
+
+  adapter.mockClear();
+  await getGithubMentions();
+  expect(subjectsChecked()).toEqual(["test-org/app#2"]);
+});
+
+it("keeps every thread, uncached, when the batch fails", async () => {
+  const base = adapter.getMockImplementation() as (config: any) => Promise<any>;
+  adapter.mockImplementation(async (config: any) => {
+    if (isSubjectStates(config)) throw { response: { status: 502, data: {} } };
+    return base(config);
   });
+  inbox = [notification(1)];
+  expect((await getGithubMentions()).mentions).toHaveLength(1);
 
-  it("keeps a thread GitHub can't resolve, and asks about it again next time", async () => {
-    missingSubjects.add(2);
-    inbox = [notification(1), notification(2)];
-    const { mentions } = await getGithubMentions();
-    expect(mentions.map((m) => m.id).sort()).toEqual([1, 2]);
+  adapter.mockImplementation(base);
+  adapter.mockClear();
+  await getGithubMentions();
+  expect(subjectsChecked()).toEqual(["test-org/app#1"]);
+});
 
-    adapter.mockClear();
-    await getGithubMentions();
-    expect(subjectsChecked()).toEqual(["test-org/app#2"]);
-  });
-
-  it("keeps every thread, uncached, when the batch fails", async () => {
-    const base = adapter.getMockImplementation() as (config: any) => Promise<any>;
-    adapter.mockImplementation(async (config: any) => {
-      if (isSubjectStates(config)) throw { response: { status: 502, data: {} } };
-      return base(config);
-    });
-    inbox = [notification(1)];
-    expect((await getGithubMentions()).mentions).toHaveLength(1);
-
-    adapter.mockImplementation(base);
-    adapter.mockClear();
-    await getGithubMentions();
-    expect(subjectsChecked()).toEqual(["test-org/app#1"]);
-  });
-
-  it("leaves subjects without an issue or PR number unchecked", async () => {
-    const n: any = notification(1);
-    n.subject.url = `${API}/repos/test-org/app/releases/77`;
-    n.subject.latest_comment_url = null;
-    inbox = [n];
-    await getGithubMentions();
-    expect(subjectBatches()).toHaveLength(0);
-    expect(subjectCalls()).toHaveLength(0);
-  });
+it("leaves subjects without an issue or PR number unchecked", async () => {
+  const n: any = notification(1);
+  n.subject.url = `${API}/repos/test-org/app/releases/77`;
+  n.subject.latest_comment_url = null;
+  inbox = [n];
+  await getGithubMentions();
+  expect(subjectBatches()).toHaveLength(0);
+  expect(subjectCalls()).toHaveLength(0);
+});
 ```
 
 - [ ] **Step 7: Run them to verify they fail**
@@ -2087,25 +2108,25 @@ export async function filterOpenNotifications(
 In `fetchNotificationComment`, replace the `const comment = …` expression with one that reads the GraphQL subject:
 
 ```ts
-    // When the latest event is the PR/issue itself, its URL is the subject URL,
-    // which the batched open-state check may already have fetched.
-    const s = commentUrl === notification.subject?.url ? notification._subject : null;
-    const comment = s
-      ? {
-          id: s.databaseId,
-          html_url: s.url,
-          body: s.body,
-          created_at: s.createdAt,
-          updated_at: s.updatedAt,
-          user: { login: s.author?.login, avatar_url: s.author?.avatarUrl },
-        }
-      : (await github.get(commentUrl)).data;
+// When the latest event is the PR/issue itself, its URL is the subject URL,
+// which the batched open-state check may already have fetched.
+const s = commentUrl === notification.subject?.url ? notification._subject : null;
+const comment = s
+  ? {
+      id: s.databaseId,
+      html_url: s.url,
+      body: s.body,
+      created_at: s.createdAt,
+      updated_at: s.updatedAt,
+      user: { login: s.author?.login, avatar_url: s.author?.avatarUrl },
+    }
+  : (await github.get(commentUrl)).data;
 ```
 
 In `src/api/github/index.ts`, change the call in `getGithubMentions`:
 
 ```ts
-  const notifications = await filterOpenNotifications(newest, signal);
+const notifications = await filterOpenNotifications(newest, signal);
 ```
 
 - [ ] **Step 9: Run the GitHub suites**

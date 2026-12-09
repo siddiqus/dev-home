@@ -10,6 +10,7 @@ Add a Pomodoro focus timer to Dev Home so users can run focused work sessions, o
 ## Scope
 
 In scope:
+
 - New "Pomodoro" tab in the sidebar (flat, alongside existing tabs)
 - Configurable work duration via preset picker (15 / 20 / 30 / 45 min)
 - Fixed break durations (5 min short, 15 min long, long break every 4 cycles)
@@ -19,6 +20,7 @@ In scope:
 - `localStorage` persistence of settings + in-progress state
 
 Out of scope (per brainstorm):
+
 - History or stats (today count, weekly counts, etc.)
 - Custom-minute input for work duration
 - Custom break durations
@@ -40,6 +42,7 @@ public/pomodoro-bell.mp3        (small bundled bell sound)
 ```
 
 Edits:
+
 - `src/App.tsx` — add hook call, sidebar entry, top-bar badge slot, tab content render
 
 ### `usePomodoro` hook
@@ -47,6 +50,7 @@ Edits:
 Single source of truth for timer state, lifted in `App.tsx` so both `PomodoroView` and `PomodoroBadge` read the same state.
 
 **State**
+
 - `phase: "idle" | "work" | "shortBreak" | "longBreak"`
 - `workMinutes: 15 | 20 | 30 | 45` — default **30**
 - `cycleCount: number` — completed work cycles; resets after a long break
@@ -57,6 +61,7 @@ Single source of truth for timer state, lifted in `App.tsx` so both `PomodoroVie
 - `selectedTaskSnapshot: { title: string; sourceBadge: string; sourceBadgeVariant: BadgeVariant; url: string } | null` — cached at selection time so the task display survives the tile leaving the board mid-session
 
 **Actions**
+
 - `start()` — sets `endsAt = Date.now() + remainingMs` (or full phase duration if `remainingMs === 0`), `isRunning = true`. If `phase === "idle"`, sets `phase = "work"` first.
 - `pause()` — captures `remainingMs` from `endsAt`, clears `endsAt`, `isRunning = false`
 - `reset()` — `phase = "idle"`, `cycleCount = 0`, `remainingMs = 0`, `endsAt = null`, `isRunning = false`. Does NOT clear `selectedTaskId` or `workMinutes`.
@@ -65,14 +70,17 @@ Single source of truth for timer state, lifted in `App.tsx` so both `PomodoroVie
 - `selectTask(tile: KanbanTile | null)` — sets selected task id + snapshot.
 
 **Inputs**
+
 - `columnTiles: KanbanTile[]` — passed in from `App.tsx`. The hook uses this only to refresh `selectedTaskSnapshot` when the underlying tile data updates (e.g. title edit) and to determine whether the selected task is still on the board for the "(no longer on board)" hint.
 
 **Tick mechanism**
+
 - `setInterval(tick, 250)` while `isRunning === true`
 - `tick()` computes `remainingMs = Math.max(0, endsAt - Date.now())`. If `remainingMs === 0`, fires end-of-phase behavior.
 - Wall-clock based — accurate across renderer throttling and brief system sleep.
 
 **End-of-phase behavior**
+
 1. Play `pomodoro-bell.mp3` via `new Audio("/pomodoro-bell.mp3").play()`
 2. Fire `new Notification(title, { body })` — e.g. "Work session complete" / "Time to focus"
 3. Set `isRunning = false`, clear `endsAt`
@@ -83,12 +91,14 @@ Single source of truth for timer state, lifted in `App.tsx` so both `PomodoroVie
 5. Set `remainingMs` to full duration of the new phase; do not auto-start.
 
 **Persistence**
+
 - `localStorage` keys (consistent with `dev-home-*` prefix):
   - `dev-home-pomodoro-work-minutes` — preferred work duration
   - `dev-home-pomodoro-state` — JSON of `{ phase, cycleCount, endsAt, remainingMs, isRunning, selectedTaskId, selectedTaskSnapshot }`
 - On mount, restore state. If `isRunning` was true and `endsAt < Date.now()`, treat as phase completed while app was closed: advance phase, leave paused, do NOT fire bell/notification (avoid surprise on reopen).
 
 **Notification permission**
+
 - On first user-initiated `start()`, if `Notification.permission === "default"`, call `Notification.requestPermission()`. Don't prompt on hook mount — that's intrusive.
 
 ### `PomodoroView`
@@ -170,6 +180,7 @@ useKanban → columnTiles → App.tsx
 ## Testing
 
 No test infrastructure currently exists in this repo, so verification is manual:
+
 - Start a 15-min timer, switch tabs, confirm badge stays in top bar
 - Let a phase complete, confirm bell + notification + auto-pause at next phase
 - Reload during a running phase, confirm state restores correctly
@@ -180,6 +191,7 @@ No test infrastructure currently exists in this repo, so verification is manual:
 ## Open questions
 
 None. All clarifications resolved during brainstorm:
+
 - Configurable durations via preset (15/20/30/45)
 - Top-bar badge + tab view both
 - Sound + notification + auto-advance but stay paused

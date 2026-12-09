@@ -20,7 +20,9 @@
   font-size: 0.8125rem;
   width: 100%;
   outline: none;
-  transition: border-color 150ms ease, width 150ms ease;
+  transition:
+    border-color 150ms ease,
+    width 150ms ease;
 }
 
 .search-input-field::placeholder {

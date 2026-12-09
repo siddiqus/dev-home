@@ -12,7 +12,7 @@ without leaving the modal. Also show a small badge on PR rows that have notes.
 ## Key decisions (from brainstorming)
 
 1. **Full note management** inside the modal (not view-only).
-2. **Match both** stable-key notes *and* legacy URL-based PR notes for the same PR.
+2. **Match both** stable-key notes _and_ legacy URL-based PR notes for the same PR.
 3. **Dedicated Notes column** in the fullscreen modal (next to Description / Checks).
 4. **Badge** on PR rows that have unresolved notes.
 5. **Data flow via React Context** (`NotesContext`) — chosen over prop-drilling.
@@ -87,6 +87,7 @@ bare repo URL → null; jira key/url → null; generic link → null; empty/null
 ### T4 — `src/components/PrNotesPanel.tsx` (+ test) and wire into `DescriptionModal`
 
 `PrNotesPanel`:
+
 - Props: `{ pr: GitHubPR }`. Reads `useNotesContext()` and `notesForPr(notes, pr)`.
 - Header: `Notes (n)` where n = count of **unresolved** matches, + an `+ Add` button.
 - List of matched notes (all matches; resolved ones visually de-emphasized). Each item
@@ -101,6 +102,7 @@ bare repo URL → null; jira key/url → null; generic link → null; empty/null
   `PrNotesPanel.css` only if needed.
 
 `DescriptionModal`:
+
 - Add a Notes column in the `Row` split, rendered **only when `pr` is defined**:
   `<Col className="modal-notes-col"><PrNotesPanel pr={pr} /></Col>`.
 - Recompute column widths so Description keeps the largest share and the optional

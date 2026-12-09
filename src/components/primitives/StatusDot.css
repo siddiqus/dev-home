@@ -24,10 +24,18 @@
   box-shadow: 0 0 6px var(--color-status-danger-bg);
 }
 
-.status-dot--warning { background-color: var(--color-status-warning); }
-.status-dot--info    { background-color: var(--color-accent); }
-.status-dot--purple  { background-color: var(--color-status-purple); }
-.status-dot--neutral { background-color: var(--color-text-secondary); }
+.status-dot--warning {
+  background-color: var(--color-status-warning);
+}
+.status-dot--info {
+  background-color: var(--color-accent);
+}
+.status-dot--purple {
+  background-color: var(--color-status-purple);
+}
+.status-dot--neutral {
+  background-color: var(--color-text-secondary);
+}
 
 .status-dot-label {
   color: var(--color-text-secondary);

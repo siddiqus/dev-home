@@ -57,7 +57,9 @@ describe("extractTicketKey — source object (title -> branch -> body priority)"
   });
 
   it("returns null when no source has a key", () => {
-    expect(extractTicketKey({ title: "no key", branch: "cleanup", body: "nothing here" })).toBeNull();
+    expect(
+      extractTicketKey({ title: "no key", branch: "cleanup", body: "nothing here" }),
+    ).toBeNull();
   });
 
   it("tolerates missing/nullish fields", () => {

@@ -13,17 +13,17 @@ Jira/GitHub credentials, and use it.
 
 ## Decisions
 
-| Topic | Decision |
-|---|---|
-| Framework | Next.js (App Router), single package at repo root |
-| Users | Many users, no accounts/login |
-| Credentials | Stored in the user's browser `localStorage`; sent per request as headers |
-| Server state | **None.** The server is a stateless proxy + aggregation layer |
-| Personal data | Browser `localStorage`, with JSON export/import |
-| Sprint burn-up | Client records daily snapshots in `localStorage` (same semantics as today) |
-| Claude features | **Removed entirely** (CLI spawning can't run on a web host) |
-| Electron | Removed on this branch. The desktop app stays on `master` / existing releases |
-| Hosting | Platform-neutral Node runtime; documented for Vercel and Cloudflare (OpenNext) |
+| Topic           | Decision                                                                       |
+| --------------- | ------------------------------------------------------------------------------ |
+| Framework       | Next.js (App Router), single package at repo root                              |
+| Users           | Many users, no accounts/login                                                  |
+| Credentials     | Stored in the user's browser `localStorage`; sent per request as headers       |
+| Server state    | **None.** The server is a stateless proxy + aggregation layer                  |
+| Personal data   | Browser `localStorage`, with JSON export/import                                |
+| Sprint burn-up  | Client records daily snapshots in `localStorage` (same semantics as today)     |
+| Claude features | **Removed entirely** (CLI spawning can't run on a web host)                    |
+| Electron        | Removed on this branch. The desktop app stays on `master` / existing releases  |
+| Hosting         | Platform-neutral Node runtime; documented for Vercel and Cloudflare (OpenNext) |
 
 ## Why a server at all
 
@@ -34,17 +34,17 @@ unchanged.
 
 ## Current SQLite inventory → replacement
 
-| Table | Purpose | Replacement |
-|---|---|---|
-| `notes` | Personal notes (free text / Jira / PR / link), pinned, resolved, `remind_at` | localStorage collection `notes` |
-| `kanban_items` | Board column + position for note/pr/review items; unique `(item_type,item_id)` | localStorage collection `kanban_items` |
-| `saved_filters` | Named Org-PR filters (`{authors, repos}`) | localStorage collection `saved_filters` |
-| `jira_jql_filters` | Named JQL queries | localStorage collection `jira_jql_filters` |
-| `focus_state` | Pin / snooze / dismiss per Focus item, 90-day GC | localStorage map `focus_state` |
-| `teams` | Team name + Jira board | localStorage collection `teams` |
-| `team_members` | Roster: display name, Jira account id/email, GitHub username | localStorage collection `team_members` |
-| `sprint_snapshots` | Daily `{done,total}` per sprint for burn-up | localStorage map `sprint_snapshots` |
-| `claude_sessions` | Claude CLI run history | Deleted with the Claude feature |
+| Table              | Purpose                                                                        | Replacement                                |
+| ------------------ | ------------------------------------------------------------------------------ | ------------------------------------------ |
+| `notes`            | Personal notes (free text / Jira / PR / link), pinned, resolved, `remind_at`   | localStorage collection `notes`            |
+| `kanban_items`     | Board column + position for note/pr/review items; unique `(item_type,item_id)` | localStorage collection `kanban_items`     |
+| `saved_filters`    | Named Org-PR filters (`{authors, repos}`)                                      | localStorage collection `saved_filters`    |
+| `jira_jql_filters` | Named JQL queries                                                              | localStorage collection `jira_jql_filters` |
+| `focus_state`      | Pin / snooze / dismiss per Focus item, 90-day GC                               | localStorage map `focus_state`             |
+| `teams`            | Team name + Jira board                                                         | localStorage collection `teams`            |
+| `team_members`     | Roster: display name, Jira account id/email, GitHub username                   | localStorage collection `team_members`     |
+| `sprint_snapshots` | Daily `{done,total}` per sprint for burn-up                                    | localStorage map `sprint_snapshots`        |
+| `claude_sessions`  | Claude CLI run history                                                         | Deleted with the Claude feature            |
 
 Settings previously in `electron-store` (Jira URL/email/token, GitHub
 token/username/org, hidden tabs) move to localStorage key `dev-home-settings`.

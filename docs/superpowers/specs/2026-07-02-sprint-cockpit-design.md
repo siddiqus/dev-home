@@ -6,8 +6,8 @@
 
 ## 1. Goal
 
-Transform the team sprint dashboard from a *reporting* view (counts, ticket lists,
-"PRs created") into a management *cockpit*. Three questions, in priority order:
+Transform the team sprint dashboard from a _reporting_ view (counts, ticket lists,
+"PRs created") into a management _cockpit_. Three questions, in priority order:
 
 1. **Are we on track?** — overall completion measured against **elapsed time**.
 2. **Where is work stuck?** — **stalled** tickets (no movement) and blocked PR flow.
@@ -32,24 +32,24 @@ completion signal is **ticket count**, not story points.
 
 ### Data availability (decisions applied)
 
-| Data point | Availability | Decision |
-|---|---|---|
-| Sprint start/end dates | Available | **Core** — drives completion-vs-time |
-| Status category (To Do/In Progress/Done) | Available | **Core** — completion + WIP |
-| Assignee | Available | **Core** — load distribution + unassigned |
-| Issue `updated` timestamp | Available | **Core** — stalled detection (no changelog) |
-| Issue created date | Easy add | Add → scope-change heuristic |
-| Due date | Easy add | Add → due-soon risk |
-| Sprint goal | Easy add | Add to Agile mapping (header) |
-| Epic link | Available | Use → epic drift |
-| PR state + created/merged | Available (`mergedAt` easy add) | Use → PR flow |
-| PR reviews / first-review time | Extend GraphQL query | Add → waiting-review |
-| PR requested reviewers | Extend GraphQL query | Add → waiting-review |
-| PR CI rollup / details | Available/easy | Use → failing CI |
-| PR age | Compute from `createdAt` | Compute |
-| Story points | Instance custom field, not fetched | **Optional/secondary** — auto-detect if cheap; nothing depends on it |
-| Blocked / flags / labels | Custom field, not fetched | **Out for v1** — stalled is the stuck signal |
-| Time-in-status / transitions | Needs changelog (avoided) | Approximate staleness via `now − updated` |
+| Data point                               | Availability                       | Decision                                                             |
+| ---------------------------------------- | ---------------------------------- | -------------------------------------------------------------------- |
+| Sprint start/end dates                   | Available                          | **Core** — drives completion-vs-time                                 |
+| Status category (To Do/In Progress/Done) | Available                          | **Core** — completion + WIP                                          |
+| Assignee                                 | Available                          | **Core** — load distribution + unassigned                            |
+| Issue `updated` timestamp                | Available                          | **Core** — stalled detection (no changelog)                          |
+| Issue created date                       | Easy add                           | Add → scope-change heuristic                                         |
+| Due date                                 | Easy add                           | Add → due-soon risk                                                  |
+| Sprint goal                              | Easy add                           | Add to Agile mapping (header)                                        |
+| Epic link                                | Available                          | Use → epic drift                                                     |
+| PR state + created/merged                | Available (`mergedAt` easy add)    | Use → PR flow                                                        |
+| PR reviews / first-review time           | Extend GraphQL query               | Add → waiting-review                                                 |
+| PR requested reviewers                   | Extend GraphQL query               | Add → waiting-review                                                 |
+| PR CI rollup / details                   | Available/easy                     | Use → failing CI                                                     |
+| PR age                                   | Compute from `createdAt`           | Compute                                                              |
+| Story points                             | Instance custom field, not fetched | **Optional/secondary** — auto-detect if cheap; nothing depends on it |
+| Blocked / flags / labels                 | Custom field, not fetched          | **Out for v1** — stalled is the stuck signal                         |
+| Time-in-status / transitions             | Needs changelog (avoided)          | Approximate staleness via `now − updated`                            |
 
 ## 3. Architecture: fat backend, thin components
 
@@ -73,7 +73,7 @@ functions.
    (N configurable, default 2 working days). No explicit "blocked" field in v1. Labeled
    honestly as "no movement / days since update," not true cycle time.
 3. **Story points are optional.** Auto-detect the SP custom field if present and show it
-   as a *secondary* label only; no card, metric, or layout depends on it. If detection
+   as a _secondary_ label only; no card, metric, or layout depends on it. If detection
    fails or SP is absent, everything still works on ticket counts.
 4. **Scope-change approximated** by `issue.created > sprint.startDate` — catches newly
    created tickets, misses pre-existing tickets dragged in (needs sprint-field changelog,
@@ -193,8 +193,9 @@ but Jira not done), "Scope Increased" (tickets added after start).
 `RawIssue` / `RawPR` enriched interfaces. The contract every other agent codes against.
 
 **Wave 1 — Backend (parallel against Wave-0 interfaces):**
+
 - **B1** Jira fetch: add `created`, `duedate`, sprint `goal` to both fetch paths.
-  *Optional sub-task:* auto-detect SP custom field (memoized) — not on critical path.
+  _Optional sub-task:_ auto-detect SP custom field (memoized) — not on critical path.
 - **B2** GitHub: enrich PR GraphQL query — `mergedAt`, reviews (first-review time),
   requested reviewers, check details; extend `RawPR` + mapping.
 - **B3** Aggregation: per-issue flags + stalled-centric risk scoring (pure, TDD).
@@ -207,6 +208,7 @@ but Jira not done), "Scope Increased" (tickets added after start).
 
 **Wave 2 — Frontend (parallel, each renders a slice against the Wave-0 type, using
 fixtures until backend lands):**
+
 - **FE1** "On Track?" strip (Row 1) — completion vs time
 - **FE2** Needs-Attention panel (Row 2 right) — stale-led, clickable → filtered lists
 - **FE3** Completion-over-time / burn-up chart (Row 2 left) — recharts, ideal vs actual

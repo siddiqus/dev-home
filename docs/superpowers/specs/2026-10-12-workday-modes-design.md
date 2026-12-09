@@ -23,6 +23,7 @@ Both modes are **view-only**: no action buttons. Rows open the existing
 read-only PR modal / Jira drawer, same as today.
 
 Mockups (gitignored; regenerate from this spec if lost):
+
 - `.superpowers/brainstorm/workday-modes/workday-modes.html`: the interactive
   two-mode mockup, the approved design
 - `.superpowers/brainstorm/workday-modes/workday-mockup.html`: an earlier
@@ -44,18 +45,18 @@ Mockups (gitignored; regenerate from this spec if lost):
 
 ## Decisions
 
-| Topic | Decision |
-|---|---|
-| Structure | One Workday tab with a **Focus \| Standup** mode toggle in the header |
-| Default mode | **Focus**; last choice persisted in localStorage (`workday.mode`) |
-| Shortcuts | `F` / `S` switch modes (ignored while typing in inputs) |
-| Interaction | **View-only.** No action buttons anywhere. Rows open the existing PR modal / Jira drawer |
-| Needs you | A to-do-style strip in Focus. Rows clear themselves when upstream state changes. Never part of the copied standup |
-| Overlap | Intended. A PR can be in *Needs you* (Focus) and *In progress* (Standup); each mode is complete on its own |
-| Ordering | Needs you: by tier, then newest first. Every other section: newest first (already implemented) |
-| Sprint filter / Copy / Collapse all | **Standup only** |
-| Copied standup text | Format unchanged |
-| Focus tab | Out of scope here. The old Focus tab is deprecated and will be removed separately. Nothing here reuses its scoring, pin/snooze storage or UI |
+| Topic                               | Decision                                                                                                                                     |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Structure                           | One Workday tab with a **Focus \| Standup** mode toggle in the header                                                                        |
+| Default mode                        | **Focus**; last choice persisted in localStorage (`workday.mode`)                                                                            |
+| Shortcuts                           | `F` / `S` switch modes (ignored while typing in inputs)                                                                                      |
+| Interaction                         | **View-only.** No action buttons anywhere. Rows open the existing PR modal / Jira drawer                                                     |
+| Needs you                           | A to-do-style strip in Focus. Rows clear themselves when upstream state changes. Never part of the copied standup                            |
+| Overlap                             | Intended. A PR can be in _Needs you_ (Focus) and _In progress_ (Standup); each mode is complete on its own                                   |
+| Ordering                            | Needs you: by tier, then newest first. Every other section: newest first (already implemented)                                               |
+| Sprint filter / Copy / Collapse all | **Standup only**                                                                                                                             |
+| Copied standup text                 | Format unchanged                                                                                                                             |
+| Focus tab                           | Out of scope here. The old Focus tab is deprecated and will be removed separately. Nothing here reuses its scoring, pin/snooze storage or UI |
 
 ## Header
 
@@ -78,16 +79,16 @@ One line per item: **coloured verb** · ticket key (or `—`) · title · short
 reason · relative time. The verb is a label, not a button. Clicking the row
 opens the PR/ticket. Items are grouped into tiers, in this order:
 
-| Tier | Verb | Tone | Rule (own PRs exclude drafts) |
-|---|---|---|---|
-| Unblock yourself | **Fix CI** | danger | my PR, `checks_status === "FAILURE"` |
-| | **Resolve conflict** | danger | my PR, `has_conflict` |
-| | **Address feedback** | danger | my PR, `review_status === "CHANGES_REQUESTED"` |
-| | **Request review** | warning | my PR, no requested reviewers and no reviews (same rule as today's "No reviewer requested" blocker) |
-| Unblock others | **Re-review** | warning | review requested **and** `viewer_engaged` (re-request) |
-| | **Re-review** | warning | *(phase 3)* not requested, `new_commits_since_review`, and my latest review ≠ APPROVED |
-| | **Review** | info | review requested, not `viewer_engaged` |
-| Ship | **Merge** | success | my PR, approved, CI success, no conflict, not in merge queue |
+| Tier             | Verb                 | Tone    | Rule (own PRs exclude drafts)                                                                       |
+| ---------------- | -------------------- | ------- | --------------------------------------------------------------------------------------------------- |
+| Unblock yourself | **Fix CI**           | danger  | my PR, `checks_status === "FAILURE"`                                                                |
+|                  | **Resolve conflict** | danger  | my PR, `has_conflict`                                                                               |
+|                  | **Address feedback** | danger  | my PR, `review_status === "CHANGES_REQUESTED"`                                                      |
+|                  | **Request review**   | warning | my PR, no requested reviewers and no reviews (same rule as today's "No reviewer requested" blocker) |
+| Unblock others   | **Re-review**        | warning | review requested **and** `viewer_engaged` (re-request)                                              |
+|                  | **Re-review**        | warning | _(phase 3)_ not requested, `new_commits_since_review`, and my latest review ≠ APPROVED              |
+|                  | **Review**           | info    | review requested, not `viewer_engaged`                                                              |
+| Ship             | **Merge**            | success | my PR, approved, CI success, no conflict, not in merge queue                                        |
 
 - A PR that matches several "unblock yourself" rules shows once, using the
   first matching verb in table order.
@@ -123,10 +124,10 @@ Nothing for you to do here; it's useful for nudging people. Three parts:
 - **Your PRs, waiting on reviewers:** "tomas · 1d", "team cmp-fe · 2d".
 - **Reviews, waiting on author:** you reviewed, nothing is pending on you. The
   badge says what you did and when: "You requested changes · 3d" (danger), "You
-  commented · 1d" (info). *(Phase 1 shows "You reviewed" until phase 3 data
-  lands.)*
+  commented · 1d" (info). _(Phase 1 shows "You reviewed" until phase 3 data
+  lands.)_
 - **Approved by you:** folded into a single "+N you approved, awaiting merge"
-  line that expands when clicked. *(Phase 3.)*
+  line that expands when clicked. _(Phase 3.)_
 
 ## Standup mode
 
@@ -151,7 +152,7 @@ are notes and Copy.
    rows, with an Off-sprint subhead.
 
 Side column: **Standup notes** (unchanged), plus **Standup text** with a
-*Preview* toggle. The preview is hidden by default and updates live as you type
+_Preview_ toggle. The preview is hidden by default and updates live as you type
 notes. **Copy standup** stays the primary header button.
 
 The sprint filter (All / Sprint only / Off-sprint · N) applies to every Standup
@@ -167,16 +168,19 @@ the card's top-right slot, above timestamps) are the single place state shows.
 ## Data
 
 ### Reused as-is
+
 `openPRs`, `reviewRequests` (with `viewer_engaged`), `reviewingPRs`, the Jira
 assigned/sprint/off-sprint sets, and the `workday` extras (merged, reviewed,
 doneTickets). These already drive today's page.
 
 ### New: pass mentions into Workday
+
 `App.tsx` passes `githubMentions` and the Jira mentions from `useDashboard` to
 `WorkdayView`. They're already fetched for the Mentions view, so this adds no
 new request.
 
 ### New: review-plate fields (phase 3)
+
 `REVIEW_SEARCH_QUERY` doesn't fetch reviews or commit times today. Add:
 
 - `reviews(last: 20) { nodes { state submittedAt author { login } } }`
@@ -184,16 +188,17 @@ new request.
 
 Map the following onto `GitHubPR`, in `mapping.ts` and `types.ts`:
 
-| Field | Meaning |
-|---|---|
-| `viewer_review_state` | my latest review: `APPROVED` / `CHANGES_REQUESTED` / `COMMENTED` / null |
-| `viewer_reviewed_at` | when I submitted it |
-| `new_commits_since_review` | head commit date is later than `viewer_reviewed_at` |
+| Field                      | Meaning                                                                 |
+| -------------------------- | ----------------------------------------------------------------------- |
+| `viewer_review_state`      | my latest review: `APPROVED` / `CHANGES_REQUESTED` / `COMMENTED` / null |
+| `viewer_reviewed_at`       | when I submitted it                                                     |
+| `new_commits_since_review` | head commit date is later than `viewer_reviewed_at`                     |
 
 `committedDate` can predate a force-push. That's acceptable as an approximation;
 switch to `pushedDate` / timeline events only if it proves noisy.
 
 ### Composition
+
 - New pure module `src/views/workday/buildFocus.ts`: `buildFocus(inputs, now)`
   returns `{ needs: NeedsItem[], mentions, working, waiting }`, with the tier and
   verb rules above. Fully unit-tested, like `buildWorkday.ts`.

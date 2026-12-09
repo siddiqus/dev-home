@@ -15,11 +15,13 @@
 ## Parallelization Map
 
 Tasks 1–3 are file-isolated and can be dispatched as **parallel agents**:
+
 - **Task 1** — types + hook (`src/hooks/usePomodoro.ts`, edits to `src/types.ts`)
 - **Task 2** — `TaskPicker` (`src/views/pomodoro/TaskPicker.tsx` + part of `pomodoro.css`)
 - **Task 3** — bell asset + CSS scaffold (`public/pomodoro-bell.mp3`, `src/views/pomodoro/pomodoro.css`)
 
 Tasks 4–6 depend on 1–3 and must run sequentially:
+
 - **Task 4** — `PomodoroBadge` (depends on Task 1 types)
 - **Task 5** — `PomodoroView` (depends on Tasks 1, 2, 3)
 - **Task 6** — wire into `App.tsx` (depends on Tasks 1, 4, 5)
@@ -30,6 +32,7 @@ Tasks 4–6 depend on 1–3 and must run sequentially:
 ## Task 1: Pomodoro types + `usePomodoro` hook
 
 **Files:**
+
 - Modify: `src/types.ts` (add Pomodoro types at the end)
 - Create: `src/hooks/usePomodoro.ts`
 
@@ -93,10 +96,7 @@ function isWorkMinutes(n: unknown): n is PomodoroWorkMinutes {
   return typeof n === "number" && (WORK_MINUTES_OPTIONS as number[]).includes(n);
 }
 
-function phaseDurationMs(
-  phase: PomodoroPhase,
-  workMinutes: PomodoroWorkMinutes,
-): number {
+function phaseDurationMs(phase: PomodoroPhase, workMinutes: PomodoroWorkMinutes): number {
   switch (phase) {
     case "work":
       return workMinutes * 60_000;
@@ -263,10 +263,8 @@ export function usePomodoro({ columnTiles }: UsePomodoroProps): UsePomodoroRetur
 
     setState((s) => {
       const next = advancePhase(s.phase, s.cycleCount);
-      const phaseLabel =
-        s.phase === "work" ? "Work session complete" : "Break complete";
-      const bodyLabel =
-        next.phase === "work" ? "Time to focus" : "Time for a break";
+      const phaseLabel = s.phase === "work" ? "Work session complete" : "Break complete";
+      const bodyLabel = next.phase === "work" ? "Time to focus" : "Time for a break";
 
       // Notification — swallow errors / permission denied
       try {
@@ -325,10 +323,7 @@ export function usePomodoro({ columnTiles }: UsePomodoroProps): UsePomodoroRetur
   const start = useCallback(() => {
     setState((s) => {
       // Request notification permission on first user-initiated start
-      if (
-        typeof Notification !== "undefined" &&
-        Notification.permission === "default"
-      ) {
+      if (typeof Notification !== "undefined" && Notification.permission === "default") {
         Notification.requestPermission().catch(() => {});
       }
 
@@ -443,6 +438,7 @@ git commit -m "feat(pomodoro): add types and usePomodoro hook"
 ## Task 2: TaskPicker component
 
 **Files:**
+
 - Create: `src/views/pomodoro/TaskPicker.tsx`
 
 **Dependencies:** none for the picker itself — can run in parallel with Tasks 1 and 3. The picker only uses existing primitives and types that already exist in the repo. CSS will be added in Task 3.
@@ -496,9 +492,7 @@ export const TaskPicker: React.FC<TaskPickerProps> = ({
     [columnTiles, selectedItemId],
   );
 
-  const triggerLabel = selected
-    ? `Focus on: ${selected.title}`
-    : "Focus on: (no specific task)";
+  const triggerLabel = selected ? `Focus on: ${selected.title}` : "Focus on: (no specific task)";
 
   return (
     <Dropdown show={open} onToggle={(next) => setOpen(next)} className="pomodoro-task-picker">
@@ -514,9 +508,7 @@ export const TaskPicker: React.FC<TaskPickerProps> = ({
         >
           (No specific task)
         </Dropdown.Item>
-        {grouped.length === 0 && (
-          <Dropdown.Header>No tasks on board</Dropdown.Header>
-        )}
+        {grouped.length === 0 && <Dropdown.Header>No tasks on board</Dropdown.Header>}
         {grouped.map(({ column, tiles }) => (
           <React.Fragment key={column.id}>
             <Dropdown.Divider />
@@ -563,6 +555,7 @@ git commit -m "feat(pomodoro): add TaskPicker component for selecting kanban til
 ## Task 3: Bell sound asset + CSS scaffold
 
 **Files:**
+
 - Create: `public/pomodoro-bell.mp3`
 - Create: `src/views/pomodoro/pomodoro.css`
 
@@ -571,15 +564,18 @@ git commit -m "feat(pomodoro): add TaskPicker component for selecting kanban til
 - [ ] **Step 1: Add bell sound to `public/`**
 
 Source a small (<50KB), royalty-free bell/chime mp3. Acceptable sources:
+
 - Freesound.org "bell" search filtered to CC0 license
 - Or use macOS bundled sound: `cp /System/Library/Sounds/Glass.aiff /tmp/glass.aiff && ffmpeg -i /tmp/glass.aiff /Users/sabbir.siddiqui/Documents/work/cmp/dev-home/public/pomodoro-bell.mp3` (requires ffmpeg)
 
 If ffmpeg is unavailable, ask the user to drop a bell mp3 at `public/pomodoro-bell.mp3` before continuing.
 
 Verify the file exists:
+
 ```bash
 ls -la /Users/sabbir.siddiqui/Documents/work/cmp/dev-home/public/pomodoro-bell.mp3
 ```
+
 Expected: file present, size between 5KB and 100KB.
 
 - [ ] **Step 2: Create `src/views/pomodoro/pomodoro.css`**
@@ -725,9 +721,11 @@ Run: `ls -la /Users/sabbir.siddiqui/Documents/work/cmp/dev-home/src/views/pomodo
 Expected: file present.
 
 Also verify the design tokens referenced exist:
+
 ```bash
 grep -E "(--color-text-primary|--color-text-muted|--color-border-default|--color-bg-hover)" /Users/sabbir.siddiqui/Documents/work/cmp/dev-home/src/styles/tokens.css
 ```
+
 Expected: each token name appears at least once. If `--color-bg-hover` is missing, replace it in `pomodoro.css` with the nearest equivalent (check tokens.css for sidebar hover or button hover tokens) — do not invent a new token here.
 
 - [ ] **Step 4: Commit**
@@ -742,6 +740,7 @@ git commit -m "feat(pomodoro): add bell sound asset and view styles"
 ## Task 4: PomodoroBadge component
 
 **Files:**
+
 - Create: `src/views/pomodoro/PomodoroBadge.tsx`
 
 **Dependencies:** Task 1 (types), Task 3 (CSS class `.pomodoro-badge`).
@@ -834,6 +833,7 @@ git commit -m "feat(pomodoro): add PomodoroBadge for top bar"
 ## Task 5: PomodoroView component
 
 **Files:**
+
 - Create: `src/views/pomodoro/PomodoroView.tsx`
 
 **Dependencies:** Tasks 1, 2, 3.
@@ -912,8 +912,7 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
   setWorkMinutes,
   selectTask,
 }) => {
-  const displayMs =
-    phase === "idle" && remainingMs === 0 ? workMinutes * 60_000 : remainingMs;
+  const displayMs = phase === "idle" && remainingMs === 0 ? workMinutes * 60_000 : remainingMs;
 
   const handleReset = () => {
     if (isRunning) {
@@ -930,8 +929,7 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
         {selectedTaskSnapshot && (
           <div
             className={
-              "pomodoro-active-task" +
-              (selectedTaskOnBoard ? "" : " pomodoro-active-task--missing")
+              "pomodoro-active-task" + (selectedTaskOnBoard ? "" : " pomodoro-active-task--missing")
             }
           >
             <Badge variant={selectedTaskSnapshot.sourceBadgeVariant}>
@@ -995,12 +993,7 @@ export const PomodoroView: React.FC<PomodoroViewProps> = ({
         <Button variant="outline-secondary" size="sm" onClick={handleReset}>
           <IconRotateClockwise size={14} /> Reset
         </Button>
-        <Button
-          variant="outline-secondary"
-          size="sm"
-          onClick={skip}
-          disabled={phase === "idle"}
-        >
+        <Button variant="outline-secondary" size="sm" onClick={skip} disabled={phase === "idle"}>
           <IconPlayerTrackNextFilled size={14} /> Skip
         </Button>
       </div>
@@ -1017,9 +1010,11 @@ Expected: PASS.
 - [ ] **Step 3: Verify icons exist**
 
 The icons `IconPlayerPlayFilled`, `IconPlayerPauseFilled`, `IconRotateClockwise`, `IconPlayerTrackNextFilled`, `IconX` must be exported by `@tabler/icons-react`. Confirm:
+
 ```bash
 grep -E "IconPlayerPlayFilled|IconPlayerPauseFilled|IconRotateClockwise|IconPlayerTrackNextFilled|IconX" /Users/sabbir.siddiqui/Documents/work/cmp/dev-home/node_modules/@tabler/icons-react/dist/esm/icons.d.ts 2>/dev/null | head -10
 ```
+
 Expected: each name appears. If any are missing, substitute the closest available icon (search for `Icon.*Play`, `Icon.*Pause`, `Icon.*Rotate`, `Icon.*Next`, `Icon.*X` in the same file).
 
 - [ ] **Step 4: Commit**
@@ -1034,6 +1029,7 @@ git commit -m "feat(pomodoro): add PomodoroView with task picker and controls"
 ## Task 6: Wire into App.tsx
 
 **Files:**
+
 - Modify: `src/App.tsx`
 
 **Dependencies:** Tasks 1, 4, 5.
@@ -1119,9 +1115,9 @@ In the sidebar `tabs` array (currently starting at line ~187), insert the pomodo
 In the tab content switch (the block of `{effectiveTab === "..." && (...)}` conditionals), add an entry for `pomodoro` — placement near `notes` is fine:
 
 ```tsx
-{effectiveTab === "pomodoro" && (
-  <PomodoroView columnTiles={columnTiles} {...pomodoro} />
-)}
+{
+  effectiveTab === "pomodoro" && <PomodoroView columnTiles={columnTiles} {...pomodoro} />;
+}
 ```
 
 - [ ] **Step 6: Type-check**
@@ -1178,6 +1174,7 @@ With a task selected on the Pomodoro tab, switch to the Kanban tab and move the 
 - [ ] **Step 7: Verify phase-end behavior**
 
 Set work to 15m, click Start. (For faster verification, you may temporarily edit the work minutes constant to 1 minute and revert after.) Let the timer reach 00:00. Expected:
+
 - Bell sound plays (if browser/system audio allowed)
 - Native notification fires (if permission granted; first run will prompt)
 - Phase advances to "Short break" with 05:00 displayed, paused (button reads "Start")
@@ -1200,6 +1197,7 @@ If verification surfaced bugs, fix them with focused commits referencing the iss
 ## Verification summary
 
 After Task 7, you should have:
+
 - A working Pomodoro tab between Notes and JIRA Tasks
 - A top-bar badge visible across all tabs while the timer is non-idle
 - Configurable work duration via 15/20/30/45 preset buttons

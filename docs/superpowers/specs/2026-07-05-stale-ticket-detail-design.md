@@ -35,10 +35,10 @@ dashboard.issues ──useMemo──▶ Map<key, daysSinceUpdate>
 
 A shared pure function `staleTone(days: number)` returns a CSS color:
 
-| Condition | Color | Meaning |
-|-----------|-------|---------|
-| days ≤ 4 | amber (`#e0a458`) | Just over the 2-day threshold |
-| days > 4 | red (`#dc3545`) | Clearly stale (>2× threshold) |
+| Condition | Color             | Meaning                       |
+| --------- | ----------------- | ----------------------------- |
+| days ≤ 4  | amber (`#e0a458`) | Just over the 2-day threshold |
+| days > 4  | red (`#dc3545`)   | Clearly stale (>2× threshold) |
 
 This mirrors the existing `EpicCards` gradient pattern in the codebase. The 2-day threshold is a server-side constant (`config.staleDays`); frontend color bands are hardcoded with a comment pointing at it.
 
@@ -97,12 +97,12 @@ Each component has an existing `.test.tsx`. Add:
 
 ## Files Modified
 
-| File | Change |
-|------|--------|
-| `src/views/teams/cockpit/staleTone.ts` | New — shared color function |
-| `src/views/teams/cockpit/NeedsAttentionPanel.tsx` | Add `staleDays` prop, render day count on stale chips |
-| `src/views/teams/cockpit/NeedsAttentionPanel.test.tsx` | Add staleness display tests |
-| `src/views/teams/cockpit/LoadDistribution.tsx` | Add `staleDays` prop, render day count on stalest link |
-| `src/views/teams/cockpit/LoadDistribution.test.tsx` | Add staleness display tests |
-| `src/components/JiraIssueDrawer.tsx` | Add `staleDays` prop, conditional staleness section |
-| `src/views/teams/TeamDashboardView.tsx` | Build lookup map, pass to panels and drawer |
+| File                                                   | Change                                                 |
+| ------------------------------------------------------ | ------------------------------------------------------ |
+| `src/views/teams/cockpit/staleTone.ts`                 | New — shared color function                            |
+| `src/views/teams/cockpit/NeedsAttentionPanel.tsx`      | Add `staleDays` prop, render day count on stale chips  |
+| `src/views/teams/cockpit/NeedsAttentionPanel.test.tsx` | Add staleness display tests                            |
+| `src/views/teams/cockpit/LoadDistribution.tsx`         | Add `staleDays` prop, render day count on stalest link |
+| `src/views/teams/cockpit/LoadDistribution.test.tsx`    | Add staleness display tests                            |
+| `src/components/JiraIssueDrawer.tsx`                   | Add `staleDays` prop, conditional staleness section    |
+| `src/views/teams/TeamDashboardView.tsx`                | Build lookup map, pass to panels and drawer            |

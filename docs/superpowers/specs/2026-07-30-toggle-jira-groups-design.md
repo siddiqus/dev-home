@@ -120,10 +120,10 @@ Default `true` keeps all other callers behaving exactly as today.
 
 ## Behavior summary
 
-| State | Segments view | Flat view | Merged tab | Collapse-all btn |
-|-------|---------------|-----------|------------|------------------|
-| On (default) | action sections + ticket clusters | ticket-clustered list | ticket-clustered list | visible when clusters exist |
-| Off | action sections, no clusters | plain newest-first rows | plain newest-first rows | hidden |
+| State        | Segments view                     | Flat view               | Merged tab              | Collapse-all btn            |
+| ------------ | --------------------------------- | ----------------------- | ----------------------- | --------------------------- |
+| On (default) | action sections + ticket clusters | ticket-clustered list   | ticket-clustered list   | visible when clusters exist |
+| Off          | action sections, no clusters      | plain newest-first rows | plain newest-first rows | hidden                      |
 
 Toggling off then on restores the persisted per-ticket collapse state, since
 that state is untouched by the toggle.

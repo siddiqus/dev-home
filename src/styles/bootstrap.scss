@@ -11,7 +11,18 @@
 // them is most of Bootstrap's utility CSS. Grid columns (col-md-*) are unaffected.
 @each $key, $utility in $utilities {
   @if type-of($utility) == "map" {
-    $utilities: map-merge($utilities, ($key: map-merge($utility, (responsive: false, print: false))));
+    $utilities: map-merge(
+      $utilities,
+      (
+        $key: map-merge(
+            $utility,
+            (
+              responsive: false,
+              print: false,
+            )
+          ),
+      )
+    );
   }
 }
 

@@ -35,6 +35,7 @@
 ### Task 1: Remove all Claude features
 
 **Files:**
+
 - Delete: `server/src/routes/claude.ts`, `server/src/services/claudeSessionManager.ts`, `server/src/services/claudePrompts.ts`, `src/services/claude.ts`, `src/types/claude.ts`, `src/hooks/useClaudeSessions.ts`, `src/hooks/useClaudeWebSocket.ts`, `src/views/claude/` (whole dir), `src/components/ClaudeActionDropdown.tsx`, `src/components/ClaudeActionDropdown.css`
 - Modify: `server/src/index.ts`, `server/src/db.ts` (leave migration 10 in place — it's history; do not delete migrations), `electron/main.ts`, `electron/store.ts`, `src/App.tsx`, `src/config/navTabs.ts`, `src/config/tabData.ts`, `src/hooks/useKeyboardShortcuts.ts`, `src/services/config.ts` (remove `claude*` fields from `AppSettings`), `src/views/settings/SettingsView.tsx`, `src/components/{PRCard,PRSections,PRTable,DescriptionModal}.tsx`, `src/views/{orgPRs/OrgPRsView,prs/PRsView,kanban/KanbanBoard,teams/TeamPRsTab,teams/TeamDashboardView,reviews/ReviewsView,summary/SummaryView}.tsx`, `src/styles/reset.css`, `package.json` (drop `ws`, `@types/ws`; drop `"ws"` from vite electron externals)
 - Test: existing suites
@@ -81,10 +82,12 @@ git commit -m "chore: remove Claude CLI integration for the web build"
 ### Task 2: localStorage data primitive
 
 **Files:**
+
 - Create: `src/lib/localStore.ts`
 - Test: `src/lib/localStore.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `export const DB_PREFIX = "dev-home:db:"`
   - `export function sqliteNow(date?: Date): string` → `"YYYY-MM-DD HH:MM:SS"` UTC
@@ -263,14 +266,17 @@ git commit -m "feat: add localStorage collection primitive"
 ### Task 3: Notes and Kanban on localStorage
 
 **Files:**
+
 - Modify: `src/services/notes.ts`, `src/services/kanban.ts`
 - Test: `src/services/notes.test.ts`, `src/services/kanban.test.ts`
 
 **Interfaces:**
+
 - Consumes: `createCollection`, `sqliteNow` from `src/lib/localStore.ts`.
 - Produces (signatures unchanged): `fetchNotes(resolved?: boolean): Promise<Note[]>`, `createNote(note): Promise<Note>`, `updateNote(id, updates): Promise<Note>`, `deleteNote(id): Promise<void>`; `fetchKanbanItems(): Promise<KanbanItem[]>`, `upsertKanbanItem(item): Promise<KanbanItem>`, `batchUpdateKanbanItems(items): Promise<KanbanItem[]>`, `deleteKanbanItem(itemType, itemId): Promise<void>`. Also export `notesCollection` and `kanbanCollection` (used by Task 5 backup).
 
 Behaviour to preserve (ported from `server/src/routes/notes.ts` and `kanban.ts`):
+
 - Notes: valid types `free_text | jira_ticket | github_pr | link`; `reference_id` required for the last three; `remind_at` must be null/undefined or a non-empty parseable date string (move `isValidRemindAt` here and export it); order `pinned DESC, created_at DESC` (ties: higher id first); `resolved`/`pinned` stored as `0|1`; `updated_at` refreshed on update; update/delete of unknown id throws `Error("Note not found")`.
 - Kanban: valid `item_type` `note|pr|review`; valid columns `todo|in_progress|on_hold|in_review|done`; upsert keyed by `(item_type, item_id)`; sort by `column_name` then `position` ascending; batch updates only existing rows; delete unknown throws `Error("Kanban item not found")`.
 
@@ -287,16 +293,28 @@ describe("notes service (localStorage)", () => {
   it("creates notes with defaults", async () => {
     const n = await createNote({ type: "free_text", content: "hi" });
     expect(n).toMatchObject({
-      id: 1, type: "free_text", title: "", content: "hi", reference_id: null,
-      resolved: 0, pinned: 0, remind_at: null,
+      id: 1,
+      type: "free_text",
+      title: "",
+      content: "hi",
+      reference_id: null,
+      resolved: 0,
+      pinned: 0,
+      remind_at: null,
     });
     expect(n.created_at).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
   });
 
   it("validates type, reference_id and remind_at", async () => {
-    await expect(createNote({ type: "bogus" as any, content: "" })).rejects.toThrow(/type must be one of/);
-    await expect(createNote({ type: "github_pr", content: "" })).rejects.toThrow(/reference_id is required/);
-    await expect(createNote({ type: "free_text", content: "", remind_at: "nope" })).rejects.toThrow(/remind_at/);
+    await expect(createNote({ type: "bogus" as any, content: "" })).rejects.toThrow(
+      /type must be one of/,
+    );
+    await expect(createNote({ type: "github_pr", content: "" })).rejects.toThrow(
+      /reference_id is required/,
+    );
+    await expect(createNote({ type: "free_text", content: "", remind_at: "nope" })).rejects.toThrow(
+      /remind_at/,
+    );
     expect(isValidRemindAt(null)).toBe(true);
     expect(isValidRemindAt("")).toBe(false);
     expect(isValidRemindAt("2026-01-01T00:00:00Z")).toBe(true);
@@ -328,23 +346,44 @@ describe("notes service (localStorage)", () => {
 ```ts
 // src/services/kanban.test.ts
 import { beforeEach, describe, expect, it } from "vitest";
-import { batchUpdateKanbanItems, deleteKanbanItem, fetchKanbanItems, upsertKanbanItem } from "./kanban";
+import {
+  batchUpdateKanbanItems,
+  deleteKanbanItem,
+  fetchKanbanItems,
+  upsertKanbanItem,
+} from "./kanban";
 
 describe("kanban service (localStorage)", () => {
   beforeEach(() => localStorage.clear());
 
   it("upserts by (item_type, item_id)", async () => {
-    const a = await upsertKanbanItem({ item_type: "pr", item_id: "o/r#1", column_name: "todo", position: 0 });
-    const b = await upsertKanbanItem({ item_type: "pr", item_id: "o/r#1", column_name: "done", position: 3 });
+    const a = await upsertKanbanItem({
+      item_type: "pr",
+      item_id: "o/r#1",
+      column_name: "todo",
+      position: 0,
+    });
+    const b = await upsertKanbanItem({
+      item_type: "pr",
+      item_id: "o/r#1",
+      column_name: "done",
+      position: 3,
+    });
     expect(b.id).toBe(a.id);
     expect(await fetchKanbanItems()).toHaveLength(1);
     expect((await fetchKanbanItems())[0]).toMatchObject({ column_name: "done", position: 3 });
   });
 
   it("validates item_type, item_id and column", async () => {
-    await expect(upsertKanbanItem({ item_type: "x", item_id: "1", column_name: "todo", position: 0 })).rejects.toThrow(/item_type/);
-    await expect(upsertKanbanItem({ item_type: "pr", item_id: "", column_name: "todo", position: 0 })).rejects.toThrow(/item_id/);
-    await expect(upsertKanbanItem({ item_type: "pr", item_id: "1", column_name: "nope", position: 0 })).rejects.toThrow(/column_name/);
+    await expect(
+      upsertKanbanItem({ item_type: "x", item_id: "1", column_name: "todo", position: 0 }),
+    ).rejects.toThrow(/item_type/);
+    await expect(
+      upsertKanbanItem({ item_type: "pr", item_id: "", column_name: "todo", position: 0 }),
+    ).rejects.toThrow(/item_id/);
+    await expect(
+      upsertKanbanItem({ item_type: "pr", item_id: "1", column_name: "nope", position: 0 }),
+    ).rejects.toThrow(/column_name/);
   });
 
   it("sorts by column then position; batch updates existing rows only", async () => {
@@ -355,7 +394,11 @@ describe("kanban service (localStorage)", () => {
       { item_type: "note", item_id: "1", column_name: "done", position: 1 },
       { item_type: "note", item_id: "999", column_name: "done", position: 0 },
     ]);
-    expect(items.map((i) => `${i.column_name}:${i.item_id}`)).toEqual(["done:3", "done:1", "todo:2"]);
+    expect(items.map((i) => `${i.column_name}:${i.item_id}`)).toEqual([
+      "done:3",
+      "done:1",
+      "todo:2",
+    ]);
   });
 
   it("deletes; unknown throws", async () => {
@@ -399,8 +442,7 @@ export async function fetchNotes(resolved?: boolean): Promise<Note[]> {
     notes = notes.filter((n) => n.resolved === (resolved ? 1 : 0));
   }
   return [...notes].sort(
-    (a, b) =>
-      b.pinned - a.pinned || b.created_at.localeCompare(a.created_at) || b.id - a.id,
+    (a, b) => b.pinned - a.pinned || b.created_at.localeCompare(a.created_at) || b.id - a.id,
   );
 }
 
@@ -563,14 +605,17 @@ git commit -m "feat: store notes and kanban items in localStorage"
 ### Task 4: Saved filters, JQL filters and Focus state on localStorage
 
 **Files:**
+
 - Modify: `src/services/filters.ts`, `src/services/jiraFilters.ts` (only the four `*LocalJqlFilter*` functions; `fetchRemoteJiraFilters` and `searchJql` stay on `apiClient`), `src/services/focusApi.ts`
 - Test: `src/services/filters.test.ts`, `src/services/jiraFilters.test.ts`, `src/services/focusApi.test.ts`
 
 **Interfaces:**
+
 - Consumes: `createCollection`, `readJson`, `writeJson`, `sqliteNow`.
 - Produces (unchanged signatures) plus exports `savedFiltersCollection`, `jqlFiltersCollection`, `FOCUS_KEY = "focus_state"` for Task 5.
 
 Behaviour to preserve (port from `server/src/routes/filters.ts`, `jiraFilters.ts`, `focus.ts` — read those files first for exact validation messages):
+
 - Saved filters: `name` required (non-empty string, trimmed); `filter_config` object `{authors: string[], repos: string[]}`; list ordered `created_at DESC` (ties id DESC); update merges provided fields and bumps `updated_at`; unknown id throws `Error("Filter not found")`.
 - JQL filters: `name` and `jql` required non-empty; list ordered `updated_at DESC` (ties id DESC); unknown id throws `Error("Filter not found")`.
 - Focus: stored as `Record<itemId, { pinnedAt: number|null; snoozedUntil: number|null; dismissedAt: number|null; updatedAt: number }>` under `readJson(FOCUS_KEY, {})`. `fetchFocusState()` first garbage-collects entries with `updatedAt < now - 90 days`, no pin, no dismiss and no future snooze, then returns `FocusStateItem[]`. `setPin/ setSnooze/ setDismiss` upsert only their own field + `updatedAt`, validating like the server (`itemId` non-empty string; `pinned`/`dismissed` boolean; `until` finite number or null).
@@ -580,7 +625,12 @@ Behaviour to preserve (port from `server/src/routes/filters.ts`, `jiraFilters.ts
 ```ts
 // src/services/filters.test.ts
 import { beforeEach, describe, expect, it } from "vitest";
-import { createSavedFilter, deleteSavedFilter, fetchSavedFilters, updateSavedFilter } from "./filters";
+import {
+  createSavedFilter,
+  deleteSavedFilter,
+  fetchSavedFilters,
+  updateSavedFilter,
+} from "./filters";
 
 describe("saved filters (localStorage)", () => {
   beforeEach(() => localStorage.clear());
@@ -607,7 +657,10 @@ describe("saved filters (localStorage)", () => {
 // src/services/jiraFilters.test.ts
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-  createLocalJqlFilter, deleteLocalJqlFilter, fetchLocalJqlFilters, updateLocalJqlFilter,
+  createLocalJqlFilter,
+  deleteLocalJqlFilter,
+  fetchLocalJqlFilters,
+  updateLocalJqlFilter,
 } from "./jiraFilters";
 
 describe("local JQL filters", () => {
@@ -905,10 +958,12 @@ git commit -m "feat: store saved filters, JQL filters and focus state in localSt
 ### Task 5: Backup export/import and desktop migration script
 
 **Files:**
+
 - Create: `src/lib/backup.ts`, `src/lib/backup.test.ts`, `src/views/settings/DataBackupCard.tsx`, `scripts/export-sqlite.mjs`
 - Modify: `src/views/settings/SettingsView.tsx` (render `<DataBackupCard />` at the bottom — one import + one JSX line only)
 
 **Interfaces:**
+
 - Consumes: `DB_PREFIX` from `src/lib/localStore.ts`; settings key `dev-home-settings` (a JSON object; Task 6 owns its schema — this task only reads/writes the non-secret keys listed below and must tolerate the key being absent).
 - Produces:
   - `export interface Backup { app: "dev-home"; version: 1; exportedAt: string; data: Record<string, unknown>; settings: Partial<Record<"jiraBaseUrl" | "jiraEmail" | "githubUsername" | "githubOrg" | "hiddenTabs", unknown>> }`
@@ -934,7 +989,12 @@ describe("backup", () => {
     localStorage.setItem("dev-home-active-tab", "prs");
     localStorage.setItem(
       SETTINGS,
-      JSON.stringify({ githubUsername: "me", githubToken: "secret", jiraApiToken: "secret2", hiddenTabs: ["board"] }),
+      JSON.stringify({
+        githubUsername: "me",
+        githubToken: "secret",
+        jiraApiToken: "secret2",
+        hiddenTabs: ["board"],
+      }),
     );
     const b = createBackup(new Date("2026-09-30T00:00:00Z"));
     expect(b).toEqual({
@@ -951,13 +1011,18 @@ describe("backup", () => {
     localStorage.setItem(DB_PREFIX + "stale", "1");
     localStorage.setItem(SETTINGS, JSON.stringify({ githubToken: "tok", githubUsername: "old" }));
     restoreBackup({
-      app: "dev-home", version: 1, exportedAt: "x",
+      app: "dev-home",
+      version: 1,
+      exportedAt: "x",
       data: { notes: { nextId: 1, rows: [] } },
       settings: { githubUsername: "new" },
     });
     expect(localStorage.getItem(DB_PREFIX + "stale")).toBeNull();
     expect(JSON.parse(localStorage.getItem(DB_PREFIX + "notes")!)).toEqual({ nextId: 1, rows: [] });
-    expect(JSON.parse(localStorage.getItem(SETTINGS)!)).toEqual({ githubToken: "tok", githubUsername: "new" });
+    expect(JSON.parse(localStorage.getItem(SETTINGS)!)).toEqual({
+      githubToken: "tok",
+      githubUsername: "new",
+    });
   });
 
   it("rejects foreign files", () => {
@@ -1057,6 +1122,7 @@ export function restoreBackup(input: unknown): void {
 - [ ] **Step 5: Implement `DataBackupCard.tsx`**
 
 Follow the card markup used by neighbouring cards in `SettingsView.tsx` (read it first; reuse its CSS classes from `settings.css`). Behaviour:
+
 - "Export data" button → `createBackup()`, download as `dev-home-backup-YYYY-MM-DD.json` via `Blob` + temporary `<a download>`.
 - "Import data" button → hidden `<input type="file" accept="application/json">`; on change, read text, `JSON.parse`, `window.confirm("Replace all local Dev Home data with this backup?")`, `restoreBackup(...)`, then `window.location.reload()`. On error show the message.
 - Success/failure feedback: follow the repo's existing toast pattern (success confirmations are fixed-position at the bottom, not inline alerts that shift layout). Errors may use the existing inline error style used elsewhere in Settings.
@@ -1134,7 +1200,13 @@ if (tableExists("sprint_snapshots")) {
   }
 }
 
-const backup = { app: "dev-home", version: 1, exportedAt: new Date().toISOString(), data, settings: {} };
+const backup = {
+  app: "dev-home",
+  version: 1,
+  exportedAt: new Date().toISOString(),
+  data,
+  settings: {},
+};
 writeFileSync(outPath, JSON.stringify(backup, null, 2));
 console.log(`Wrote ${outPath}`);
 ```
@@ -1155,11 +1227,13 @@ git commit -m "feat: add local data export/import and desktop sqlite migration s
 ### Task 6: Per-request credentials (browser settings → headers → AsyncLocalStorage)
 
 **Files:**
+
 - Modify: `server/src/config.ts`, `server/src/index.ts`, `server/src/utils/errors.ts`, `src/services/config.ts`, `src/hooks/useConfig.ts`, `src/App.tsx` (hidden-tabs loading), `src/views/settings/SettingsView.tsx` (save flow; also reads hiddenTabs), `src/views/settings/BackendStatusCard.tsx` if it references removed functions, `src/views/settings/MenuItemsToggle.tsx` if it uses `window.electronAPI`
 - Delete: `server/src/routes/config.ts`, `server/src/standalone.ts` if it only exists for env-based startup (check first; keep if still used by `yarn --cwd server dev`)
 - Test: `server/src/config.test.ts`, `src/services/config.test.ts`
 
 **Interfaces:**
+
 - Produces (server):
   - `export interface ServerConfig { jiraBaseUrl: string; jiraEmail: string; jiraApiToken: string; githubToken: string; githubUsername: string; githubOrg: string }` (no `port`)
   - `export const CONFIG_HEADERS: Record<keyof ServerConfig, string>` with the exact header names from Global Constraints
@@ -1182,7 +1256,13 @@ git commit -m "feat: add local data export/import and desktop sqlite migration s
 ```ts
 // server/src/config.test.ts
 import { describe, expect, it } from "vitest";
-import { CONFIG_HEADERS, configFromHeaders, getConfig, MissingConfigError, runWithConfig } from "./config";
+import {
+  CONFIG_HEADERS,
+  configFromHeaders,
+  getConfig,
+  MissingConfigError,
+  runWithConfig,
+} from "./config";
 
 const headers: Record<string, string> = {
   "x-jira-base-url": "https://acme.atlassian.net/",
@@ -1322,7 +1402,10 @@ Then fix all compile errors: callers of `isConfigured`, `validateEnv`, `setRunti
 ```ts
 // Bind the caller's credentials (sent as headers) to this request's async context.
 app.use((req, _res, next) => {
-  runWithConfig(configFromHeaders((name) => req.header(name)), next);
+  runWithConfig(
+    configFromHeaders((name) => req.header(name)),
+    next,
+  );
 });
 ```
 
@@ -1352,8 +1435,13 @@ describe("browser settings", () => {
 
   it("defaults when nothing stored and round-trips", () => {
     expect(loadSettings()).toEqual({
-      jiraBaseUrl: "", jiraEmail: "", jiraApiToken: "", githubToken: "",
-      githubUsername: "", githubOrg: "", hiddenTabs: [],
+      jiraBaseUrl: "",
+      jiraEmail: "",
+      jiraApiToken: "",
+      githubToken: "",
+      githubUsername: "",
+      githubOrg: "",
+      hiddenTabs: [],
     });
     saveSettings(full);
     expect(loadSettings()).toEqual(full);
@@ -1555,11 +1643,13 @@ git commit -m "feat: send credentials per request from browser settings; drop se
 ### Task 7: Teams in localStorage and stateless team dashboard
 
 **Files:**
+
 - Create: `shared/burnup.ts`, `shared/burnup.test.ts`, `src/services/snapshots.ts`, `src/services/snapshots.test.ts`, `src/services/teams.test.ts`
 - Modify: `src/services/teams.ts`, `src/types/teams.ts` (add `snapshot` to `TeamDashboard`), `server/src/routes/teams.ts`, `server/src/services/dashboard/snapshots.ts` (keep only re-exports or delete; `snapshots.test.ts` moves to `shared/burnup.test.ts`)
 - Modify callers if needed: `src/hooks/useTeams.ts`, `src/hooks/useTeamDashboard.ts`
 
 **Interfaces:**
+
 - Consumes: `createCollection`, `readJson`, `writeJson`, `sqliteNow` (Task 2).
 - Produces:
   - `shared/burnup.ts`: `export interface SnapshotRow { date: string; doneCount: number; totalCount: number }`, `export interface BurnupPoint extends SnapshotRow { ideal: number }`, `export interface Burnup { trackingSince: string | null; points: BurnupPoint[] }`, `export function buildIdealLine(rows: SnapshotRow[]): BurnupPoint[]` (moved verbatim from server), `export function buildBurnup(rows: SnapshotRow[]): Burnup` (rows sorted by date; empty → `{trackingSince: null, points: []}`).
@@ -1666,8 +1756,14 @@ Run test → PASS. Check how `shared/` is imported elsewhere in `src/` (e.g. `sr
 // src/services/teams.test.ts
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  addTeamMember, createTeam, deleteTeam, fetchTeamDashboard, fetchTeamMembers, fetchTeams,
-  removeTeamMember, updateTeam,
+  addTeamMember,
+  createTeam,
+  deleteTeam,
+  fetchTeamDashboard,
+  fetchTeamMembers,
+  fetchTeams,
+  removeTeamMember,
+  updateTeam,
 } from "./teams";
 import { apiClient } from "./config";
 
@@ -1685,7 +1781,9 @@ describe("teams (localStorage)", () => {
     const teams = await fetchTeams();
     expect(teams.map((x) => x.name)).toEqual(["alpha", "Zeta"]);
     expect(teams[1]).toMatchObject({
-      jira_board_id: 5, jira_board_name: "Board", member_count: 2,
+      jira_board_id: 5,
+      jira_board_name: "Board",
+      member_count: 2,
       members: [{ name: "Alice" }, { name: "bob" }],
     });
     const u = await updateTeam(t.id, { boardId: null });
@@ -1695,8 +1793,14 @@ describe("teams (localStorage)", () => {
   it("validates and cascades deletes", async () => {
     await expect(createTeam({ name: "" })).rejects.toThrow("name is required");
     const t = await createTeam({ name: "T" });
-    await expect(addTeamMember(t.id, { displayName: "x", jiraAccountId: "", githubUsername: "g" })).rejects.toThrow();
-    const m = await addTeamMember(t.id, { displayName: "x", jiraAccountId: "j", githubUsername: "g" });
+    await expect(
+      addTeamMember(t.id, { displayName: "x", jiraAccountId: "", githubUsername: "g" }),
+    ).rejects.toThrow();
+    const m = await addTeamMember(t.id, {
+      displayName: "x",
+      jiraAccountId: "j",
+      githubUsername: "g",
+    });
     await removeTeamMember(t.id, m.id);
     expect(await fetchTeamMembers(t.id)).toEqual([]);
     await addTeamMember(t.id, { displayName: "y", jiraAccountId: "j", githubUsername: "g" });
@@ -1731,24 +1835,26 @@ describe("teams (localStorage)", () => {
 - [ ] **Step 5: Server — make the dashboard stateless**
 
 In `server/src/routes/teams.ts`:
+
 - Delete every CRUD route and the `getDb` import.
 - Replace `router.get("/:id/dashboard", ...)` with `router.post("/dashboard", ...)`. Read `team`, `members`, `sprintId` from `req.body`; validate `team` is an object with numeric `id` and string `name`, `members` is an array (400 `{ error: "team and members are required" }` otherwise). Build `roster` from `members` (`accountId`, `displayName`, `githubUsername`). Use `team.jira_board_id` exactly where the old code used the DB row. Everything else in the handler stays the same.
 - Replace the burn-up block with:
 
 ```ts
-  // Burn-up history lives in the browser; hand back today's point to record.
-  const snapshot = currentSprint
-    ? {
-        sprintId: currentSprint.id,
-        date: now.toISOString().slice(0, 10),
-        doneCount: pace.doneCount,
-        totalCount: pace.totalCount,
-      }
-    : null;
-  const burnup: Burnup = { trackingSince: null, points: [] };
+// Burn-up history lives in the browser; hand back today's point to record.
+const snapshot = currentSprint
+  ? {
+      sprintId: currentSprint.id,
+      date: now.toISOString().slice(0, 10),
+      doneCount: pace.doneCount,
+      totalCount: pace.totalCount,
+    }
+  : null;
+const burnup: Burnup = { trackingSince: null, points: [] };
 ```
 
-  and add `snapshot` to the JSON response.
+and add `snapshot` to the JSON response.
+
 - Update `server/src/routes/teams.test.ts` to drop DB-backed CRUD cases; keep/adjust any pure helper tests.
 
 Add `snapshot?: { sprintId: number; date: string; doneCount: number; totalCount: number } | null` to `TeamDashboard` in `src/types/teams.ts`.
@@ -1770,6 +1876,7 @@ git commit -m "feat: keep teams and burn-up history in the browser; stateless te
 Runs after both wave-2 tracks are merged into `web-nextjs`.
 
 **Files:**
+
 - Delete: `server/src/db.ts`, `server/src/db.test.ts`, `server/src/routes/notes.ts`, `server/src/routes/notes.test.ts`, `server/src/routes/kanban.ts`, `server/src/routes/filters.ts`, `server/src/routes/focus.ts`, `data/` (untracked dev DB — **do not delete**; it's gitignored user data. Only remove code references.)
 - Modify: `server/src/routes/jiraFilters.ts` (keep only `GET /remote` and `POST /search`), `server/src/index.ts` (unregister deleted routers, remove `closeDb` + SIGTERM/SIGINT handlers), `server/package.json` + root `package.json` (remove `better-sqlite3`, `@types/better-sqlite3`, `--external:better-sqlite3`, `asarUnpack`), `electron/main.ts` (remove `DEV_HOME_DB_PATH`)
 
@@ -1784,12 +1891,14 @@ Runs after both wave-2 tracks are merged into `web-nextjs`.
 ### Task 9: Next.js app shell; remove Vite and Electron
 
 **Files:**
+
 - Create: `next.config.ts`, `app/layout.tsx`, `app/page.tsx`, `app/ClientApp.tsx`, `next-env.d.ts` (generated), `vitest.config.ts` (rewrite with projects)
 - Modify: root `package.json` (scripts, deps), `tsconfig.json`, `src/services/config.ts` (`API_BASE = "/api"`), `src/hooks/useUpdateCheck.ts` / `src/components/UpdateBanner.tsx` (delete) and their usage in `App.tsx`, `src/components/FindInPage.tsx` (delete) and usage, `src/vite-env.d.ts` (delete), `.gitignore` (`.next/`, `out/`), `eslint.config.js` (add `app/` to linted paths if it enumerates dirs), `.github/workflows/release.yml` (delete — desktop release pipeline), `.env.example` (remove, or reduce to nothing needed)
 - Delete: `electron/`, `vite.config.ts`, `index.html`, `src/main.tsx`, `tsconfig.node.json`, `build/` icons script if Electron-only (`scripts/generate-icons.sh`), electron-builder `build` block in `package.json`, `server/src/standalone.ts` if present
 - Test: existing suites
 
 **Interfaces:**
+
 - Produces: `yarn dev` → `next dev`; `yarn build` → `next build`; `yarn start` → `next start`; `yarn test` runs both Vitest projects; `NEXT_PUBLIC_APP_VERSION` replaces `__APP_VERSION__`.
 - API routes don't exist yet after this task (Task 10); the UI will render but data calls 404 — acceptable intermediate state, noted in the commit message.
 
@@ -1828,7 +1937,8 @@ const securityHeaders = [
     key: "Content-Security-Policy",
     value: [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline'" + (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""),
+      "script-src 'self' 'unsafe-inline'" +
+        (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""),
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: https:",
       "font-src 'self' data:",
@@ -1997,6 +2107,7 @@ git commit -m "feat: Next.js app shell; remove Vite and Electron (API routes fol
 ### Task 10: API as Next.js route handlers
 
 **Files:**
+
 - Create: `server/src/http/nextHandler.ts`, `server/src/http/nextHandler.test.ts`, and route files:
   - `app/api/health/route.ts`
   - `app/api/jira/issues/route.ts` (GET), `app/api/jira/issues/bulk/route.ts` (POST), `app/api/jira/mentions/route.ts` (GET)
@@ -2008,6 +2119,7 @@ git commit -m "feat: Next.js app shell; remove Vite and Electron (API routes fol
 - Delete: `server/src/index.ts`, `server/package.json`, `server/yarn.lock`, `server/tsconfig.json`, `server/eslint.config.js`, `server/vitest.config.ts`, `server/.gitignore`
 
 **Interfaces:**
+
 - Produces:
   - `export interface ApiRequest { query: Record<string, string | undefined>; params: Record<string, string>; body: any; }`
   - `export interface ApiResponse { status(code: number): ApiResponse; json(body: unknown): void; }`
@@ -2034,9 +2146,15 @@ const ctx = (params: Record<string, string> = {}) => ({ params: Promise.resolve(
 
 describe("nextHandler", () => {
   it("passes query, params and body; default status 200", async () => {
-    const h = nextHandler((req, res) => res.json({ q: req.query.a, p: req.params.id, b: req.body }));
+    const h = nextHandler((req, res) =>
+      res.json({ q: req.query.a, p: req.params.id, b: req.body }),
+    );
     const r = await h(
-      new Request("http://x/api/t?a=1", { method: "POST", body: JSON.stringify({ k: 2 }), headers: { "content-type": "application/json" } }),
+      new Request("http://x/api/t?a=1", {
+        method: "POST",
+        body: JSON.stringify({ k: 2 }),
+        headers: { "content-type": "application/json" },
+      }),
       ctx({ id: "9" }),
     );
     expect(r.status).toBe(200);
@@ -2160,7 +2278,11 @@ export function nextHandler(handler: ApiHandler) {
       );
       return Response.json(payload, { status });
     } catch (err) {
-      const { status: errStatus, body: errBody } = toErrorResponse(err, request.method, url.pathname);
+      const { status: errStatus, body: errBody } = toErrorResponse(
+        err,
+        request.method,
+        url.pathname,
+      );
       return Response.json(errBody, { status: errStatus });
     }
   };
@@ -2172,6 +2294,7 @@ Run test → PASS.
 - [ ] **Step 4: Convert route modules**
 
 For each of `jira.ts`, `jiraFilters.ts`, `github.ts`, `teams.ts`, `teamsJira.ts`:
+
 - Replace `import { Router, Request, Response } from "express"` with `import type { ApiRequest as Request, ApiResponse as Response } from "../http/nextHandler";`.
 - Replace each `router.<verb>("<path>", async (req, res) => {...})` with a named export, e.g. `export async function getPrs(req: Request, res: Response) {...}` (names: `getIssues`, `postIssuesBulk`, `getJiraMentions`, `getRemoteFilters`, `postJqlSearch`, `getPrs`, `getReviews`, `getOrgPrs`, `getOrgPrsMultiRepo`, `getOrgMembers`, `getOrgRepos`, `getGithubMentions`, `getMergedPrs`, `getJobLogs`, `getPrDetail`, `postTeamDashboard`, `searchUsers`, `searchBoards`, `getBoardSprints`). Handler bodies stay as they are.
 - `req.query.x` was `string | string[] | ParsedQs` under Express; now `string | undefined`. Fix any casts (`as string`) the compiler flags; if a route read repeated query params as arrays, use comma-joined strings as the frontend already does (`repos.join(",")`).
@@ -2218,10 +2341,11 @@ Add `"@server/*": ["./server/src/*"]` to `tsconfig.json` `paths`. Add `export co
 
 Run: `yarn test && yarn typecheck && yarn lint && yarn build` → PASS.
 Run `yarn dev` in background, then:
+
 - `curl -s localhost:3000/api/health` → `{"status":"ok",...}`
 - `curl -s -o /dev/null -w "%{status_code}" localhost:3000/api/github/prs` → `401`
 - `curl -s -I localhost:3000/ | grep -i content-security-policy` → present.
-Then use the Playwright MCP tools: open `http://localhost:3000`, confirm Settings shows (unconfigured), fill dummy credentials, save, confirm localStorage `dev-home-settings` exists and a network request to `/api/github/prs` carries `x-github-token`. Create a note and reload — it persists. Stop the dev server.
+  Then use the Playwright MCP tools: open `http://localhost:3000`, confirm Settings shows (unconfigured), fill dummy credentials, save, confirm localStorage `dev-home-settings` exists and a network request to `/api/github/prs` carries `x-github-token`. Create a note and reload — it persists. Stop the dev server.
 
 - [ ] **Step 8: Commit**
 
@@ -2235,6 +2359,7 @@ git commit -m "feat: serve the API from Next.js route handlers; remove Express"
 ### Task 11: Deploy docs and README
 
 **Files:**
+
 - Modify: `README.md`
 - Create: `docs/deploy.md`
 
@@ -2243,7 +2368,7 @@ git commit -m "feat: serve the API from Next.js route handlers; remove Express"
   - **Vercel (Hobby):** import repo, framework auto-detected, no env vars required; note Hobby is for personal/non-commercial use and function duration limits (`maxDuration = 60` set on heavy routes).
   - **Cloudflare Workers (OpenNext):** `yarn add -D @opennextjs/cloudflare wrangler`, `wrangler.jsonc` with `compatibility_flags: ["nodejs_compat"]`, `compatibility_date` current, build/deploy commands `opennextjs-cloudflare build && opennextjs-cloudflare deploy`; free tier limits in one line; do not commit these deps unless chosen.
   - **Any Node host / Docker:** `yarn build` produces `.next/standalone`; run `node .next/standalone/server.js` with `.next/static` and `public` copied alongside.
-  - **Security note:** serve only over HTTPS; the app has no login — anyone with the URL can use it with *their own* credentials; consider putting it behind company SSO if hosting for an org.
+  - **Security note:** serve only over HTTPS; the app has no login — anyone with the URL can use it with _their own_ credentials; consider putting it behind company SSO if hosting for an org.
 - [ ] **Step 3: Verify** — `yarn build` passes; every command in docs is copy-pasteable (paths exist).
 - [ ] **Step 4: Commit** — `git commit -am "docs: web usage, data storage and deployment guide"`.
 
