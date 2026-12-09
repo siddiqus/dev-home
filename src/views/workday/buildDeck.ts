@@ -161,9 +161,15 @@ function byNeedsMe(a: DeckPR, b: DeckPR): number {
   );
 }
 
-/** Card order (spec §5.4): current PRs first, then needs-me order. */
+const approved = (p: DeckPR) => p.pr.review_status === "APPROVED";
+
+/** Card order (spec §5.4): approved PRs first, then current ones, then needs-me order. */
 function byCardOrder(a: DeckPR, b: DeckPR): number {
-  return Number(b.current) - Number(a.current) || byNeedsMe(a, b);
+  return (
+    Number(approved(b)) - Number(approved(a)) ||
+    Number(b.current) - Number(a.current) ||
+    byNeedsMe(a, b)
+  );
 }
 
 const toneOf = (priority: number): BadgeVariant =>

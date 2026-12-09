@@ -263,7 +263,7 @@ describe("buildDeck ticket fields", () => {
 });
 
 describe("buildDeck PR order on the card", () => {
-  it("orders mine before the ones I review, each current first, then needs-me priority, then newest", () => {
+  it("orders mine before the ones I review, each approved first, then current, then needs-me priority, then newest", () => {
     const old = pr(1, { title: "CCP-1 a", draft: true, updated_at: "2026-10-01T10:00:00Z" });
     const newer = pr(2, { title: "CCP-1 b", draft: true, updated_at: "2026-10-12T10:00:00Z" });
     const failing = pr(3, { title: "CCP-1 c", checks_status: "FAILURE" });
@@ -274,9 +274,16 @@ describe("buildDeck PR order on the card", () => {
       { openPRs: [old, newer, failing, ready], reviewRequests: [review, reReview] },
       { current: [`pr:${old.html_url}`] },
     );
-    // Mine: current (1), danger (3), success (5), neutral newest first (2).
+    // Mine: approved (5), current (1), danger (3), neutral newest first (2).
     // Then theirs: warning (6), info (4).
-    expect(numbers(deck.current[0])).toEqual([1, 3, 5, 2, 6, 4]);
+    expect(numbers(deck.current[0])).toEqual([5, 1, 3, 2, 6, 4]);
+  });
+
+  it("puts approved PRs I review above the rest of that group", () => {
+    const requested = theirs(1, { title: "CCP-1 a" });
+    const approvedReview = theirs(2, { title: "CCP-1 b", review_status: "APPROVED" });
+    const deck = build({ reviewRequests: [requested, approvedReview] });
+    expect(numbers(deck.open[0])).toEqual([2, 1]);
   });
 
   it("carries signals and priority on each PR", () => {
