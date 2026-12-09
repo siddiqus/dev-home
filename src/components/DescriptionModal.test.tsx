@@ -325,6 +325,14 @@ describe("DescriptionModal PR header", () => {
     expect(screen.getByText("bug")).toHaveClass("pr-card-label");
   });
 
+  it("shows how old the PR data is, only when told", () => {
+    const at = new Date(Date.now() - 20 * 60 * 1000).toISOString();
+    const { rerender } = render(<DescriptionModal {...baseProps} pr={makePR()} />);
+    expect(document.querySelector(".pr-modal-cached")).toBeNull();
+    rerender(<DescriptionModal {...baseProps} pr={makePR()} dataAt={at} />);
+    expect(document.querySelector(".pr-modal-cached")?.textContent).toBe("cached 20m ago");
+  });
+
   it("colours the title purple on a merged PR only", () => {
     const { rerender } = render(<DescriptionModal {...baseProps} pr={makePR()} />);
     expect(document.querySelector(".pr-modal-title")).not.toHaveClass("pr-modal-title--merged");

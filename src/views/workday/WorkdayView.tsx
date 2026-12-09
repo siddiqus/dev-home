@@ -1388,6 +1388,7 @@ export function WorkdayView(props: WorkdayViewProps) {
                 onHide={hidePRModal}
                 jiraBaseUrl={jiraBaseUrl}
                 onRefreshed={onModalPRRefreshed}
+                dataAt={dataAt}
               />
 
               <CommandPalette

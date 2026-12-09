@@ -40,7 +40,7 @@ import { usePRCopyActions } from "../hooks/usePRCopyActions";
 import { usePRComments } from "../hooks/usePRComments";
 import { commentsReadAt, markCommentsRead, useCommentsReadAt } from "../services/commentsRead";
 import { commentCounts, loadedCommentCounts, type CommentCounts } from "../utils/commentCounts";
-import { checkRunDuration, formatRelativeTime } from "../utils/time";
+import { checkRunDuration, formatRelativeTime, parseTimestamp } from "../utils/time";
 import { ticketKeyOf } from "../utils/tickets";
 import { categorizeOpenPR } from "../utils/prCategories";
 import {
@@ -449,6 +449,7 @@ function PrModalHeader({
   toast,
   copyLink,
   refresh,
+  dataAt,
 }: {
   pr: GitHubPR;
   jiraBaseUrl?: string;
@@ -456,6 +457,7 @@ function PrModalHeader({
   toast: ToastState;
   copyLink: boolean;
   refresh: PRRefresh | null;
+  dataAt?: string;
 }) {
   const { onCopyLink } = usePRCopyActions(toast);
   const ticket = ticketKeyOf(pr);
@@ -531,6 +533,17 @@ function PrModalHeader({
               ? "up to date"
               : timeText}
         </span>
+        {dataAt && (!refresh || refresh.status === "idle") && (
+          <>
+            <span className="pr-modal-sep">{"·"}</span>
+            <span
+              className="pr-modal-cached"
+              title={`Showing data fetched ${parseTimestamp(dataAt).toLocaleString()}`}
+            >
+              cached {formatRelativeTime(dataAt)}
+            </span>
+          </>
+        )}
         {refresh && <RefreshPRButton refresh={refresh} className="pr-modal-copy-link" size={12} />}
       </div>
 
@@ -608,6 +621,8 @@ interface DescriptionModalProps {
   onImageError?: () => void;
   /** Refetch this PR; shows a Refresh button when set. */
   onRefresh?: () => Promise<void>;
+  /** When the shown PR data was fetched; shows "cached … ago" in the header. */
+  dataAt?: string;
   /** No `pr` yet: a header and description of placeholders until it loads. */
   pending?: PendingPR;
 }
@@ -626,6 +641,7 @@ export const DescriptionModal: React.FC<DescriptionModalProps> = ({
   onImageError,
   onRefresh,
   pending,
+  dataAt,
 }) => {
   const sortedChecks =
     checks && checks.length > 0
@@ -748,6 +764,7 @@ export const DescriptionModal: React.FC<DescriptionModalProps> = ({
             toast={toast}
             copyLink={!phone}
             refresh={phone ? null : refresh}
+            dataAt={dataAt}
           />
         ) : pending ? (
           <PendingPrHeader pending={pending} />
