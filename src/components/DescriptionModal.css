@@ -68,6 +68,10 @@
   color: var(--color-text-primary);
 }
 
+.description-modal .pr-modal-title--merged {
+  color: var(--color-status-purple);
+}
+
 /* The leading PR icon aligns with the title text (the shared row styling pushes
    it to flex-start with a top pad, which the row needs but the modal doesn't). */
 .description-modal .pr-modal-title .pr-card-icon {

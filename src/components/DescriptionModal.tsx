@@ -471,7 +471,7 @@ function PrModalHeader({
 
   return (
     <div className="pr-modal-header">
-      <div className="pr-modal-title">
+      <div className={isMerged ? "pr-modal-title pr-modal-title--merged" : "pr-modal-title"}>
         <PRStateIcon pr={pr} size={18} />
         <span className="pr-modal-title-text">
           {renderTitleContent(pr.title, ticket, jiraBaseUrl)}

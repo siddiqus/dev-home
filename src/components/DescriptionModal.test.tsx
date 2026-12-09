@@ -325,6 +325,15 @@ describe("DescriptionModal PR header", () => {
     expect(screen.getByText("bug")).toHaveClass("pr-card-label");
   });
 
+  it("colours the title purple on a merged PR only", () => {
+    const { rerender } = render(<DescriptionModal {...baseProps} pr={makePR()} />);
+    expect(document.querySelector(".pr-modal-title")).not.toHaveClass("pr-modal-title--merged");
+    rerender(
+      <DescriptionModal {...baseProps} pr={makePR({ merged_at: "2026-07-11T00:00:00Z" })} />,
+    );
+    expect(document.querySelector(".pr-modal-title")).toHaveClass("pr-modal-title--merged");
+  });
+
   it("renders no PR indicators for a non-PR modal (e.g. a Jira issue)", () => {
     render(
       <DescriptionModal
