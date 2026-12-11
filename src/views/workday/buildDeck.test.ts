@@ -279,6 +279,24 @@ describe("buildDeck PR order on the card", () => {
     expect(numbers(deck.current[0])).toEqual([5, 1, 3, 2, 6, 4]);
   });
 
+  it("puts attention (changes requested, open threads, new comments) above red CI, then the rest", () => {
+    const deck = build(
+      {
+        openPRs: [
+          pr(1, { title: "CCP-1 a", checks_status: "SUCCESS", requested_reviewers: [] }),
+          pr(2, { title: "CCP-1 b", has_conflict: true }),
+          pr(3, { title: "CCP-1 c", checks_status: "FAILURE" }),
+          pr(4, { title: "CCP-1 d", unresolved_thread_count: 2 }),
+          pr(5, { title: "CCP-1 e", review_status: "CHANGES_REQUESTED" }),
+          pr(6, { title: "CCP-1 f" }),
+        ],
+        githubMentions: [ghMention(10, 6)],
+      },
+      { seeded: true },
+    );
+    expect(numbers(deck.open[0])).toEqual([5, 4, 6, 3, 2, 1]);
+  });
+
   it("puts approved PRs I review above the rest of that group", () => {
     const requested = theirs(1, { title: "CCP-1 a" });
     const approvedReview = theirs(2, { title: "CCP-1 b", review_status: "APPROVED" });

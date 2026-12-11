@@ -10,6 +10,7 @@ import { mergedTabId, notePin, prPin, ticketPin } from "./pins";
 import { parseLink } from "./deckSearch";
 import { hasTag, noteHeadline } from "../../utils/noteTags";
 import { parseTimestamp } from "../../utils/time";
+import { ciFailing } from "../../utils/prAction";
 import type { MentionItem, TicketRef } from "./types";
 import { headline, mergedSignal, mySignals, prPriority, reviewSignals, PRIORITY } from "./signals";
 import type { DeckData, DeckInputs, DeckPR, DeckTicket } from "./deckTypes";
@@ -163,11 +164,29 @@ function byNeedsMe(a: DeckPR, b: DeckPR): number {
 
 const approved = (p: DeckPR) => p.pr.review_status === "APPROVED";
 
-/** Card order (spec §5.4): approved PRs first, then current ones, then needs-me order. */
+/** Someone has said something I should read: new comments, review feedback, a re-review ask. */
+function needsAttention(p: DeckPR): boolean {
+  if (p.unseenComment) return true;
+  if (!p.mine) return p.priority === PRIORITY.warning;
+  const { review_status, unresolved_thread_count } = p.pr;
+  return (
+    review_status === "CHANGES_REQUESTED" ||
+    review_status === "REVIEWED" ||
+    (unresolved_thread_count ?? 0) > 0
+  );
+}
+
+const cardTier = (p: DeckPR) => (needsAttention(p) ? 0 : ciFailing(p.pr) ? 1 : 2);
+
+/**
+ * Card order (spec §5.4): approved PRs first, then current ones, then
+ * attention, then red CI, then the rest, each in needs-me order.
+ */
 function byCardOrder(a: DeckPR, b: DeckPR): number {
   return (
     Number(approved(b)) - Number(approved(a)) ||
     Number(b.current) - Number(a.current) ||
+    cardTier(a) - cardTier(b) ||
     byNeedsMe(a, b)
   );
 }
