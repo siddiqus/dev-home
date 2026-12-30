@@ -2,7 +2,7 @@ import { act, render, screen, fireEvent, within } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { GitHubPR, JiraIssue, Note } from "../../types";
 import type { MentionItem } from "./types";
-import type { DeckData } from "./deckTypes";
+import type { DeckData, DeckTicket } from "./deckTypes";
 
 vi.mock("../../hooks/useWorkdayExtras", () => ({
   useWorkdayExtras: () => ({
@@ -732,6 +732,39 @@ describe("CommandPalette", () => {
     );
     const actions = within(screen.getByRole("listbox", { name: "Actions" })).getAllByRole("option");
     expect(actions.map((a) => a.textContent)).toEqual(["Open comment⏎"]);
+  });
+
+  it("offers only read-only actions for a Merged recently tab", () => {
+    const shipped = pr(42, "Ship thing", "2026-10-10T10:00:00Z", {
+      merged_at: "2026-10-14T09:00:00Z",
+    });
+    const tab = {
+      id: "merged:CCP-9",
+      key: "CCP-9",
+      title: "Summary",
+      prs: [{ pr: shipped, current: false }],
+      todos: [],
+      noteItem: null,
+    } as unknown as DeckTicket;
+    render(
+      <CommandPalette
+        show
+        onHide={() => {}}
+        deck={{ ...deck([]), merged: [tab] }}
+        commands={[]}
+        onAction={vi.fn()}
+        onOpenMention={vi.fn()}
+      />,
+    );
+    type("ship");
+    const actions = within(screen.getByRole("listbox", { name: "Actions" })).getAllByRole("option");
+    expect(actions.map((a) => a.textContent)).toEqual([
+      "Jump to card⏎",
+      "Open PR (modal)⌥⏎",
+      "Open on GitHub⌘⏎",
+      "Copy branch name⌘B",
+      "Copy PR link⌘L",
+    ]);
   });
 
   it("has no ⋯ on a phone for a row with one action", () => {

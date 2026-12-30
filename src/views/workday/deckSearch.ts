@@ -160,7 +160,7 @@ function shortPRRef(query: string, deck: DeckData, org: string): LinkTarget | nu
 /**
  * Fuzzy search over the deck. Returns results sorted by score (highest first).
  * Exact key or PR number matches rank first. Closed tabs are included with
- * `closed: true`. A parsed link not in the deck returns a single result with
+ * `closed: true`; Merged recently tabs only for PRs no other tab has. A parsed link not in the deck returns a single result with
  * `external` set; a `repo#123` one keeps its deck matches after it.
  */
 export function searchDeck(query: string, deck: DeckData, org = ""): SearchResult[] {
@@ -177,7 +177,13 @@ export function searchDeck(query: string, deck: DeckData, org = ""): SearchResul
   const subsequence = linkTarget?.kind !== "ticket";
 
   // Collect all searchable items
-  const allTickets = [...deck.current, ...deck.open, ...deck.closed];
+  const tabbed = [...deck.current, ...deck.open, ...deck.closed];
+  const tabbedPRs = new Set(tabbed.flatMap((t) => t.prs.map((p) => p.pr.html_url)));
+  const merged = deck.merged.map((t) => ({
+    ...t,
+    prs: t.prs.filter((p) => !tabbedPRs.has(p.pr.html_url)),
+  }));
+  const allTickets = [...tabbed, ...merged.filter((t) => t.prs.length > 0)];
   const results: SearchResult[] = [];
 
   for (const ticket of allTickets) {

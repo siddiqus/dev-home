@@ -654,3 +654,26 @@ describe("searchDeck #todo notes", () => {
     expect(r[0]).toMatchObject({ ticketId: "note:1", closed: true });
   });
 });
+
+describe("searchDeck merged recently", () => {
+  const merged = (id: string, p: GitHubPR) => ticket(id, [p], { key: id.slice("merged:".length) });
+
+  it("finds a Merged recently tab's PR by title and number", () => {
+    const d = deck({
+      merged: [
+        merged("merged:CCP-9", pr(42, { title: "Ship thing", merged_at: "2026-10-10T10:00:00Z" })),
+      ],
+    });
+    expect(deckRows("ship", d)).toMatchObject([{ ticketId: "merged:CCP-9", pr: { number: 42 } }]);
+    expect(deckRows("#42", d).map((r) => r.ticketId)).toEqual(["merged:CCP-9"]);
+  });
+
+  it("lists a merged PR once, on its open tab, when that tab also has it", () => {
+    const shipped = pr(42, { title: "Ship thing", merged_at: "2026-10-10T10:00:00Z" });
+    const d = deck({
+      open: [ticket("CCP-9", [shipped])],
+      merged: [merged("merged:CCP-9", shipped)],
+    });
+    expect(deckRows("ship", d).map((r) => r.ticketId)).toEqual(["CCP-9"]);
+  });
+});

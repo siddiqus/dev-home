@@ -5,6 +5,7 @@ import { Badge } from "../../components/primitives/Badge";
 import { useBackClose } from "../../hooks/useBackClose";
 import { loadSettings } from "../../services/config";
 import { repoRef } from "./prState";
+import { isMergedTab } from "./pins";
 import type { MentionItem } from "./types";
 import { searchDeck, type SearchResult } from "./deckSearch";
 import type { DeckData, DeckTicket } from "./deckTypes";
@@ -229,8 +230,11 @@ function actionsFor(r: SearchResult, queryEmpty: boolean): ActionDef[] {
     ];
   }
   if (!r.ticketId) return [];
+  const readOnly = isMergedTab(r.ticketId);
   const canPin =
-    !r.closed && (r.pr !== null || r.ticketKey !== null || r.ticketId.startsWith("note:"));
+    !readOnly &&
+    !r.closed &&
+    (r.pr !== null || r.ticketKey !== null || r.ticketId.startsWith("note:"));
   const list: (ActionDef | false)[] = [
     { action: "jump", label: "Jump to card", keys: "⏎" },
     canPin && {
@@ -242,13 +246,14 @@ function actionsFor(r: SearchResult, queryEmpty: boolean): ActionDef[] {
     r.pr !== null && { action: "openGitHub", label: "Open on GitHub", keys: "⌘⏎" },
     !!r.pr?.head?.ref && { action: "copyBranch", label: "Copy branch name", keys: "⌘B" },
     r.pr !== null && { action: "copyLink", label: "Copy PR link", keys: "⌘L" },
-    (r.pr !== null || r.ticketKey !== null) && { action: "note", label: "Add note…", keys: "⌘." },
-    {
+    !readOnly &&
+      (r.pr !== null || r.ticketKey !== null) && { action: "note", label: "Add note…", keys: "⌘." },
+    !readOnly && {
       action: "closeReopen",
       label: r.closed ? "Reopen tab" : "Close tab",
       keys: "⌘⌫",
     },
-    r.pr !== null && { action: "unread", label: "Mark unread", keys: "⌘U" },
+    !readOnly && r.pr !== null && { action: "unread", label: "Mark unread", keys: "⌘U" },
   ];
   return list.filter((a): a is ActionDef => a !== false);
 }
